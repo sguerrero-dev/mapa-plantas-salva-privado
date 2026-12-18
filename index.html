@@ -123,6 +123,12 @@ const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85]
 const landStyle=()=>({color:css('--dep'),weight:1,fillColor:css('--land'),fillOpacity:1});
 const depStyle=()=>({color:css('--dep'),weight:1,dashArray:'4 3',fill:false});
 const land=L.geoJSON(LAND,{style:landStyle}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(map);
+const satLbl=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}).addTo(map);
+const satGrp=L.layerGroup([sat,satLbl]);
+map.removeLayer(land);
+L.control.layers({'Satélite':satGrp.addTo(map),'Mapa simple':land},null,{position:'topright',collapsed:false}).addTo(map);
+L.control.attribution({prefix:false}).addAttribution('Imágenes © Esri').addTo(map);
 const geo=L.geoJSON(CO,{style:depStyle}).addTo(map);
 const ecL=L.geoJSON(EC,{style:depStyle}).addTo(map);
 const cityL=L.layerGroup().addTo(map);
