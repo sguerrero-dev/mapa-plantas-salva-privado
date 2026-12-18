@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mapa de plantas activas y en ejecución</title>
-<meta name="claude:search" content="Mapa interactivo de la región Caribe de Colombia con las plantas solares activas y en ejecución de una empresa de energía solar. Cada punto es una planta, del tamaño de su potencia, con su nombre; al hacer clic se ven dirección, kW y estado. Incluye cifras totales, filtros, búsqueda y lista por planta, en verde corporativo.">
+<meta name="claude:search" content="Mapa interactivo de la región Caribe de Colombia con las plantas solares activas y en ejecución de una empresa de energía solar. Cada punto es una planta, del tamaño de su potencia, con su nombre; al hacer clic se ven dirección, kWp y estado. Incluye cifras totales, filtros, búsqueda y lista por planta, en verde corporativo.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -92,7 +92,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
   <div class="list" id="list"></div>
  </div>
 </div>
-<p class="note">El tamaño de cada punto es proporcional a los kW instalados. La potencia total no incluye EDS Prosperidad ni Camilo (sin kW registrados) La potencia en ejecución solo incluye los proyectos con kW conocidos (Estuarios casa 80 y Homero San Juan). La ubicación de EDS Prosperidad es aproximada. Falta por ubicar una planta en ejecución: Hugo Jiménez. Homero San Juan (barrio Miramar) y Estuarios casa 80 (zona norte de Cartagena) están ubicados de forma aproximada. Las coordenadas de algunas plantas de SEMS+ son aproximadas (±1 km); si dos plantas comparten punto se separan ligeramente.</p>
+<p class="note">El tamaño de cada punto es proporcional a los kWp instalados. La potencia total no incluye EDS Prosperidad ni Camilo (sin kWp registrados) La potencia en ejecución solo incluye los proyectos con kWp conocidos (Estuarios casa 80 y Homero San Juan). La ubicación de EDS Prosperidad es aproximada. Falta por ubicar una planta en ejecución: Hugo Jiménez. Homero San Juan (barrio Miramar) y Estuarios casa 80 (zona norte de Cartagena) están ubicados de forma aproximada. Las coordenadas de algunas plantas de SEMS+ son aproximadas (±1 km); si dos plantas comparten punto se separan ligeramente.</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -116,7 +116,7 @@ const NOLOC=1;
 const ekw=exe.reduce((a,p)=>a+p.kw,0);
 const bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
 document.getElementById('kpis').innerHTML=[
- [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kW','potencia total (instalada + en ejecución)'],[fmt(Math.round(kw))+' kW','potencia instalada activa'],[fmt(Math.round(ekw))+' kW','potencia en ejecución'],[bat.length,'plantas con almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
+ [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total (instalada + en ejecución)'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length,'plantas con almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
 ].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
 const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85],[16,-64]]});
@@ -137,7 +137,7 @@ function draw(){
   if(!vis(p))continue;
   const r=6+Math.sqrt(p.kw||4)*1.7;
   const m=L.circleMarker([p.plat,p.plng],{radius:r,color:'#fff',weight:1.5,fillColor:COL[p.s],fillOpacity:.92});
-  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${p.kw?' · '+fmt(p.kw)+' kW':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}`);
+  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
  }
@@ -147,7 +147,7 @@ function list(){
  const t=q.value.trim().toLowerCase();
  const rows=pl.filter(p=>vis(p)&&(!t||(p.n+' '+p.town).toLowerCase().includes(t))).sort((a,b)=>a.s-b.s||b.kw-a.kw||a.n.localeCompare(b.n));
  document.getElementById('lt').textContent=`Plantas (${rows.length})`;
- document.getElementById('list').innerHTML=rows.map(p=>`<button data-i="${p.i}"><span class="dot" style="background:${COL[p.s]}"></span><span>${esc(p.n)}</span><small>${esc(p.town)} · ${p.s===1?'activa':'en ejecución'}${p.bat?' · batería '+fmt(p.bat)+' kWh':''}</small><strong>${p.kw?fmt(p.kw)+' kW':''}</strong></button>`).join('')||'<p style="padding:16px;color:var(--mute)">Sin resultados.</p>';
+ document.getElementById('list').innerHTML=rows.map(p=>`<button data-i="${p.i}"><span class="dot" style="background:${COL[p.s]}"></span><span>${esc(p.n)}</span><small>${esc(p.town)} · ${p.s===1?'activa':'en ejecución'}${p.bat?' · batería '+fmt(p.bat)+' kWh':''}</small><strong>${p.kw?fmt(p.kw)+' kWp':''}</strong></button>`).join('')||'<p style="padding:16px;color:var(--mute)">Sin resultados.</p>';
 }
 const vB=document.getElementById('vBq'),vK=document.getElementById('vCar'),vC=document.getElementById('vCol'),vE=document.getElementById('vEc');
 const B={bq:[[10.89,-74.94],[11.06,-74.73]],car:L.latLngBounds(pl.map(p=>[p.lat,p.lng])).pad(.08),col:[[-4.3,-79.2],[12.6,-66.8]],ec:[[-5.1,-81.2],[1.6,-75.1]]};
@@ -161,8 +161,10 @@ draw();view('car');far();
 const re=()=>{land.setStyle(landStyle);geo.setStyle(depStyle);ecL.setStyle(depStyle)};
 new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
-addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:p.n,Estado:p.s===1?'Activa':'En ejecución',kW:p.kw||'',Municipio:p.town,Departamento:p.dep,Detalle:p.addr}))));
+addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:p.n,Estado:p.s===1?'Activa':'En ejecución',kWp:p.kw||'',Municipio:p.town,Departamento:p.dep,Detalle:p.addr}))));
 }
 </script>
 </body>
 </html>
+
+successfully downloaded text file (SHA: 8529446812acbd6708befe8d55b07e03347600ce)
