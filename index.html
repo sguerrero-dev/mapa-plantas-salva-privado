@@ -78,8 +78,9 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .list .dot{grid-row:1/3}
 .omb{display:flex;gap:8px;margin:0 16px 10px}.omb button,.omb .addp{flex:1;padding:0 8px}
 .omb .addp{display:flex;align-items:center;justify-content:center;background:var(--g);color:#fff;border-radius:4px;font-weight:600;text-decoration:none;min-height:40px}
-.omck{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 12px;border:1.5px solid #166749;border-radius:4px;cursor:pointer;font-weight:600;color:#0f4a35;user-select:none}.omck input{width:18px;height:18px;margin:0;accent-color:#166749;cursor:pointer}.omck:has(input:checked){background:#166749;color:#fff}.omck.busy{opacity:.6;pointer-events:none}
-.pact{display:flex;gap:6px;margin-top:8px}.pact button{min-height:32px;font-size:13px;padding:0 10px}
+.omck{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:13px;white-space:nowrap;border:1.5px solid #166749;border-radius:4px;cursor:pointer;font-weight:600;color:#0f4a35;user-select:none}.omck input{width:18px;height:18px;margin:0;accent-color:#166749;cursor:pointer}.omck:has(input:checked){background:#166749;color:#fff}.omck.ej{border-color:#f2a900;color:#7a5600}.omck.ej input{accent-color:#c98a00}.omck.ej:has(input:checked){background:#f2a900;color:#1b1b1b}.omck.off{opacity:.45}
+.omck.busy{opacity:.6;pointer-events:none}
+.pact{display:flex;gap:10px;margin-top:10px;align-items:flex-end;justify-content:space-between}.pbtn{display:flex;flex-direction:column;gap:6px}.pact button{min-height:32px;font-size:13px;padding:0 10px;white-space:nowrap;text-align:left}.chk{display:flex;flex-direction:column;gap:6px;margin-left:auto}
 .omh{margin:0 16px 10px;font-size:12.5px;color:var(--mute)}
 .ck{grid-row:1/3;width:18px;height:18px;border:2px solid var(--g);border-radius:3px;display:inline-grid;place-items:center;font-size:12px;color:#fff;margin-right:2px}
 .ck.on{background:var(--g)}
@@ -139,6 +140,7 @@ const ekw=exe.reduce((a,p)=>a+p.kw,0)+NOLOC_KW;
 const bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
 const isOm=p=>p.s===1&&p.om;
 function kpis(){
+const act=pl.filter(p=>p.s===1),exe=pl.filter(p=>p.s===3),kw=act.reduce((a,p)=>a+p.kw,0),ekw=exe.reduce((a,p)=>a+p.kw,0)+NOLOC_KW,bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
 const omp=pl.filter(isOm),omkw=omp.reduce((a,p)=>a+p.kw,0);
 document.getElementById('kpis').innerHTML=[
  [act.length+exe.length+NOLOC,'proyectos en total'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[omp.length,'plantas en O&M',fmt(Math.round(omkw*10)/10)+' kWp en O&M']
@@ -172,7 +174,7 @@ function draw(){
   if(!vis(p))continue;
   const r=Math.min(6+Math.sqrt(p.kw||4)*1.7,32);
   const m=L.circleMarker([p.plat,p.plng],{radius:r,color:'#fff',weight:1.5,fillColor:COL[p.s],fillOpacity:.92});
-  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id&&p.s===1?`<label class="omck"><input type="checkbox" data-om="${p.i}"${p.om?' checked':''}><span>O&amp;M</span></label>`:''}${p.raw&&p.raw.id?`<div class="pact"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
+  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id?`<div class="pact"><div class="pbtn"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div><div class="chk"><label class="omck${p.s!==1?' off':''}"><input type="checkbox" data-om="${p.i}"${isOm(p)?' checked':''}${p.s!==1?' disabled':''}><span>O&amp;M</span></label><label class="omck ej"><input type="checkbox" data-ej="${p.i}"${p.s===3?' checked':''}><span>En ejecución</span></label></div></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
  }
@@ -224,6 +226,6 @@ const kc='plantas-cambios',c=JSON.parse(localStorage.getItem(kc)||'{}');for(cons
 getJ('https://raw.githubusercontent.com/sguerrero-dev/mapa-plantas-salva-privado/main/plantas.json').catch(()=>getJ('plantas.json')).then(conNuevas).then(d=>{const P=toP(d);if(!P.length)throw 0;start(P,d.actualizado)}).catch(()=>start(P0));
 </script>
 <script src="vendor/msal-browser.min.js"></script>
-<script src="agregar.js?v=8"></script>
+<script src="agregar.js?v=9"></script>
 </body>
 </html>

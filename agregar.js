@@ -293,6 +293,24 @@
     } finally { lab && lab.classList.remove('busy'); }
   });
 
+  // Pasar entre Activa y En ejecución con un clic
+  document.addEventListener('change', async e => {
+    const ck = e.target.closest('[data-ej]'); if (!ck) return;
+    const p = window.__pl && window.__pl[ck.dataset.ej]; if (!p || !p.raw || !p.raw.id) return;
+    const lab = ck.closest('.omck'), val = ck.checked, estado = val ? 'En ejecución' : 'Activa';
+    lab && lab.classList.add('busy');
+    try {
+      const f = { Estado: estado }; if (val && p.om) f.EnOyM = false;
+      await guardar(f, p.raw.id);
+      p.s = val ? 3 : 1; p.raw.estado = estado; if (val) { p.om = false; p.raw.om = false; }
+      const { pendiente, ...v } = p.raw; cambio(p.raw.id, { v });
+      if (window.__refresh) window.__refresh(p.i);
+    } catch (err) {
+      ck.checked = !val;
+      alert('No se pudo cambiar el estado: ' + (err.message || err));
+    } finally { lab && lab.classList.remove('busy'); }
+  });
+
   document.addEventListener('click', e => {
     if (e.target.closest('.addp')) { e.preventDefault(); abrir(); return; }
     const ed = e.target.closest('[data-ed]'), del = e.target.closest('[data-del]');
