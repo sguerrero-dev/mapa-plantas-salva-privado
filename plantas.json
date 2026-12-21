@@ -673,6 +673,22 @@
    "aproximada": true,
    "operacion_desde": "",
    "monitoreo": ""
+  },
+  {
+   "id": 47,
+   "planta": "Estuario Casa 80",
+   "estado": "Activa",
+   "kwp": 52.1,
+   "bateria_kwh": 0,
+   "direccion": "Condominio Estuario, casa 80, Serena del Mar",
+   "municipio": "Cartagena",
+   "departamento": "Bolívar",
+   "om": false,
+   "lat": 10.50637,
+   "lng": -75.47068,
+   "aproximada": true,
+   "operacion_desde": "",
+   "monitoreo": ""
   }
  ]
 }
