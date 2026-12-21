@@ -110,7 +110,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
   <div class="list" id="list"></div>
  </div>
 </div>
-<p class="note">El tamaño de cada punto es proporcional a los kWp instalados. La ubicación de Hugo Jiménez (Villas de la Castellana) es aproximada. Las coordenadas de algunas plantas de SEMS+ son aproximadas (±1 km); si dos plantas comparten punto se separan ligeramente.</p>
+<p class="note">El tamaño de cada punto es proporcional a los kWp instalados (las plantas muy grandes se muestran con un tamaño máximo). La ubicación de Hugo Jiménez (Villas de la Castellana) es aproximada. Las coordenadas de algunas plantas de SEMS+ son aproximadas (±1 km); si dos plantas comparten punto se separan ligeramente.</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -170,7 +170,7 @@ function draw(){
  pts.clearLayers();
  for(const p of pl){
   if(!vis(p))continue;
-  const r=6+Math.sqrt(p.kw||4)*1.7;
+  const r=Math.min(6+Math.sqrt(p.kw||4)*1.7,32);
   const m=L.circleMarker([p.plat,p.plng],{radius:r,color:'#fff',weight:1.5,fillColor:COL[p.s],fillOpacity:.92});
   m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id&&p.s===1?`<label class="omck"><input type="checkbox" data-om="${p.i}"${p.om?' checked':''}><span>O&amp;M</span></label>`:''}${p.raw&&p.raw.id?`<div class="pact"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
