@@ -108,6 +108,7 @@
   .ap .est b{color:var(--gd)}
   .ap .acts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center}
   .ap .acts .msg{flex:1;font-size:14px}
+  .ap .leaflet-control-layers{font-size:13px;color:#222}.ap .leaflet-control-layers input{display:inline-block;width:auto;min-height:0;height:auto;margin:0 4px 0 0;padding:0}.ap .leaflet-control-layers label{display:block;margin:2px 0;color:#222;font-size:13px}
   .ap .ok{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}
   .ap .err{color:#c0392b}`;
   document.head.appendChild(st);
