@@ -236,8 +236,11 @@
     const list = lists.value.find(l => l.displayName === CFG.list);
     return { g, base: `/sites/${site.id}/lists/${list.id}/items` };
   }
+  // Avisa al sincronizador para que todos vean el cambio en 1-2 minutos
+  const publicar = () => { try { fetch('https://mapa-plantas-sync.notificaciones-salvaenergy.workers.dev/sync', { mode: 'no-cors', keepalive: true }); } catch {} };
   async function guardar(fields, id) {
     const { g, base } = await lista();
+    setTimeout(publicar, 1500);
     return id ? g(`${base}/${id}/fields`, { method: 'PATCH', body: JSON.stringify(fields) }) : g(base, { method: 'POST', body: JSON.stringify({ fields }) });
   }
   const cambio = (id, c) => { try { const k = 'plantas-cambios', o = JSON.parse(localStorage.getItem(k) || '{}'); o[id] = { t: Date.now(), ...c }; localStorage.setItem(k, JSON.stringify(o)); } catch {} };
@@ -246,6 +249,7 @@
     try {
       const { g, base } = await lista();
       await g(`${base}/${raw.id}`, { method: 'DELETE' });
+      publicar();
       cambio(raw.id, { borrada: true });
       location.reload();
     } catch (err) { alert('No se pudo borrar: ' + (err.message || err)); }
