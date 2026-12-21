@@ -119,7 +119,7 @@ const NOLOC_KW=0;
 const ekw=exe.reduce((a,p)=>a+p.kw,0)+NOLOC_KW;
 const bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
 document.getElementById('kpis').innerHTML=[
- [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
+ [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
 ].map(([b,s,x],i)=>{if(i===0)x=`${act.length} plantas activas / ${exe.length+NOLOC} en ejecución`;return `<div><b>${esc(b)}</b><span>${esc(s)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`}).join('');
 
 const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85],[16,-64]]});
