@@ -73,13 +73,59 @@ while (next) { const r = await g(next); items.push(...r.value); next = r['@odata
 const num = v => (v === null || v === undefined || v === '' ? null : Number(String(v).replace(',', '.')));
 const yes = v => v === true || /^(s[ií]|si|yes|true|1)$/i.test(String(v ?? '').trim());
 
+const ZONA = ['road', 'suburb', 'neighbourhood', 'quarter', 'city_district', 'city', 'town', 'village', 'municipality', 'county', 'state', 'hamlet', 'residential', 'postcode', 'region', 'country'];
+async function nomi(params) {
+  await sleep(1100); // límite de uso de OpenStreetMap: 1 consulta por segundo
+  const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'json', countrycodes: 'co,ec', ...params }), { headers: { 'User-Agent': UA, 'Accept-Language': 'es' } });
+  return r.ok ? r.json() : [];
+}
+// Búsqueda libre. aprox = true si solo encontró la calle, el barrio o el municipio
 async function geocode(q) {
-  const u = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'json', limit: 1, countrycodes: 'co,ec' });
-  await sleep(1100);
-  const r = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'es' } });
-  if (!r.ok) return null;
-  const j = await r.json();
-  return j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5) } : null;
+  const j = await nomi({ q, limit: 1 });
+  return j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5), aprox: ZONA.includes(j[0].addresstype) } : null;
+}
+// Direcciones colombianas "Calle 82 # 53-86": se busca el cruce de las dos vías
+const TIPO = { calle: 'Calle', cl: 'Calle', cll: 'Calle', clle: 'Calle', carrera: 'Carrera', cra: 'Carrera', kr: 'Carrera', kra: 'Carrera', cr: 'Carrera', crr: 'Carrera',
+  diagonal: 'Diagonal', dg: 'Diagonal', diag: 'Diagonal', transversal: 'Transversal', tv: 'Transversal', tr: 'Transversal', trans: 'Transversal', avenida: 'Avenida', av: 'Avenida', avda: 'Avenida' };
+const CRUCE = { Calle: 'Carrera', Diagonal: 'Carrera', Carrera: 'Calle', Transversal: 'Calle', Avenida: null };
+function parseDir(d) {
+  const m = d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/(calle|clle|cll|cl|carrera|cra|crr|kra|kr|cr|diagonal|diag|dg|transversal|trans|tv|tr|avenida|avda|av)\.?\s*(\d+\s*[a-z]?(?:\s*bis)?)\s*(?:#|no\.?|n°|nº|n)\s*(\d+\s*[a-z]?)\s*-\s*\d+/i);
+  if (!m) return null;
+  const t = TIPO[m[1].toLowerCase()], c = CRUCE[t];
+  const n = x => x.replace(/\s+/g, '').toUpperCase().replace('BIS', ' Bis');
+  return c ? { a: `${t} ${n(m[2])}`, b: `${c} ${n(m[3])}` } : null;
+}
+const flat = g => g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+const same = (x, y) => String(x || '').replace(/\s+/g, '').toLowerCase() === y.replace(/\s+/g, '').toLowerCase();
+async function lineas(via, mun, dep) {
+  const j = await nomi({ q: [via, mun, dep, 'Colombia'].filter(Boolean).join(', '), limit: 40, polygon_geojson: 1 });
+  return j.filter(x => same(x.name, via)).flatMap(x => flat(x.geojson));
+}
+function cruce(A, B) {
+  const k = 111320, cos = Math.cos((A[0]?.[0]?.[1] || 10) * Math.PI / 180);
+  const P = ([lng, lat]) => [lng * k * cos, lat * k];
+  const segPt = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy]; };
+  let best = { d: Infinity };
+  for (const la of A) for (const lb of B) for (let i = 1; i < la.length; i++) for (let j = 1; j < lb.length; j++) {
+    const a1 = P(la[i - 1]), a2 = P(la[i]), b1 = P(lb[j - 1]), b2 = P(lb[j]);
+    for (const [p, s1, s2] of [[a1, b1, b2], [a2, b1, b2], [b1, a1, a2], [b2, a1, a2]]) {
+      const q = segPt(p, s1, s2), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (d < best.d) best = { d, x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 };
+    }
+  }
+  return best.d < 250 ? { lat: +(best.y / k).toFixed(5), lng: +(best.x / k / cos).toFixed(5), aprox: false } : null;
+}
+async function ubicar(dir, mun, dep) {
+  const v = dir && parseDir(dir);
+  if (v) {
+    const A = await lineas(v.a, mun, dep), B = A.length ? await lineas(v.b, mun, dep) : [];
+    const c = A.length && B.length ? cruce(A, B) : null;
+    if (c) return c;
+  }
+  const p = dir ? await geocode([dir, mun, dep, 'Colombia'].filter(Boolean).join(', ')) : null;
+  if (p && !(v && p.aprox)) return p;
+  const m = await geocode([mun, dep, 'Colombia'].filter(Boolean).join(', '));
+  return p || (m && { ...m, aprox: true });
 }
 
 const plantas = [];
@@ -94,12 +140,10 @@ for (const it of items) {
   // Se ubica si no tiene coordenadas, o si cambió la dirección desde la última vez
   const cambio = C.ub && String(v('ub') ?? '').trim() !== clave;
   if ((lat === null || lng === null || cambio) && clave) {
-    let p = dir ? await geocode([dir, mun, dep, 'Colombia'].filter(Boolean).join(', ')) : null;
-    ap = !p;
-    if (!p) p = await geocode([mun, dep, 'Colombia'].filter(Boolean).join(', '));
+    const p = await ubicar(dir, mun, dep);
     if (p) {
-      ({ lat, lng } = p);
-      console.log(`Ubicada: ${nombre} → ${lat}, ${lng}${ap ? ' (aproximada, por municipio)' : ''}`);
+      ({ lat, lng } = p); ap = p.aprox;
+      console.log(`Ubicada: ${nombre} → ${lat}, ${lng}${ap ? ' (aproximada)' : ''}`);
       if (!sinPermiso && C.lat && C.lng) {
         const body = { [C.lat]: asCol(C.lat, lat), [C.lng]: asCol(C.lng, lng) };
         if (C.ap) body[C.ap] = asCol(C.ap, ap);
