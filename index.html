@@ -77,7 +77,8 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .list small{grid-column:2;color:var(--mute);font-size:12.5px}
 .list strong{grid-row:1/3;grid-column:3;font-weight:600;font-size:14px;color:var(--gd)}
 .list .dot{grid-row:1/3}
-.omb{display:flex;gap:8px;margin:0 16px 10px}.omb button,.omb .addp{flex:1;padding:0 8px}
+.omb{display:flex;flex-wrap:wrap;gap:8px;margin:0 16px 10px}.omb button.addp{flex:1 1 100%}.omb button{white-space:nowrap}
+.bico{background:none;border:0;font-size:15px;line-height:1;text-align:center;filter:drop-shadow(0 0 2px #fff)}.omb button,.omb .addp{flex:1;padding:0 8px}
 .omb .addp{display:flex;align-items:center;justify-content:center;background:var(--g);color:#fff;border-radius:4px;font-weight:600;text-decoration:none;min-height:40px}
 .omck{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:13px;white-space:nowrap;border:1.5px solid #166749;border-radius:4px;cursor:pointer;font-weight:600;color:#0f4a35;user-select:none}.omck input{width:18px;height:18px;margin:0;accent-color:#166749;cursor:pointer}.omck:has(input:checked){background:#166749;color:#fff}.omck.ej{border-color:#f2a900;color:#7a5600}.omck.ej input{accent-color:#c98a00}.omck.ej:has(input:checked){background:#f2a900;color:#1b1b1b}.omck.off{opacity:.45}
 .omck.busy{opacity:.6;pointer-events:none}
@@ -106,7 +107,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
  </div>
  <div class="side">
   <h2 id="lt">Plantas</h2>
-  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button><button type="button" class="addp">+ Agregar planta</button></div>
+  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button><button id="batOnly" aria-pressed="false">🔋 Baterías</button><button type="button" class="addp">+ Agregar planta</button></div>
   <input id="q" type="search" placeholder="Buscar planta o municipio" aria-label="Buscar planta o municipio">
   <div class="list" id="list"></div>
  </div>
@@ -166,7 +167,8 @@ const pts=L.layerGroup().addTo(map);
 const mk={};
 const omOnly=document.getElementById('omOnly');
 const fA=document.getElementById('fA'),fE=document.getElementById('fE'),q=document.getElementById('q');
-const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
+const batB=()=>document.getElementById('batOnly').getAttribute('aria-pressed')==='true';
+const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!batB()||p.bat>0)&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
 const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^bogota.*$/,'bogota').trim();
 function draw(){
  pts.clearLayers();
@@ -177,6 +179,7 @@ function draw(){
   m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id?`<div class="pact"><div class="pbtn"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div><div class="chk"><label class="omck${p.s!==1?' off':''}"><input type="checkbox" data-om="${p.i}"${isOm(p)?' checked':''}${p.s!==1?' disabled':''}><span>O&amp;M</span></label><label class="omck ej"><input type="checkbox" data-ej="${p.i}"${p.s===3?' checked':''}><span>En ejecución</span></label></div></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
+  if(batB()&&p.bat>0)L.marker([p.plat,p.plng],{icon:L.divIcon({className:'bico',html:'🔋',iconSize:[18,18]}),interactive:false,keyboard:false}).addTo(pts);
  }
  list();
 }
@@ -209,6 +212,7 @@ sCar.addEventListener('change',()=>{if(pais!=='col'){pais='col';llenar()}limpiar
 sDe.addEventListener('change',()=>depto(sDe.value));
 llenar();
 fA.addEventListener('change',draw);
+document.getElementById('batOnly').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');draw()});
 omOnly.addEventListener('click',()=>{omOnly.setAttribute('aria-pressed',omOnly.getAttribute('aria-pressed')!=='true');draw()});fE.addEventListener('change',draw);q.addEventListener('input',list);
 document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=mk[b.dataset.i];map.setView(m.getLatLng(),14);m.openPopup()});
 const far=()=>document.getElementById('map').classList.toggle('far',map.getZoom()<9);
