@@ -116,7 +116,7 @@
   const dlg = document.createElement('dialog');
   dlg.className = 'ap';
   dlg.innerHTML = `<form method="dialog" novalidate>
-   <h2>Agregar planta <button type="button" data-x aria-label="Cerrar">✕</button></h2>
+   <h2><span class="apT">Agregar planta</span> <button type="button" data-x aria-label="Cerrar">✕</button></h2>
    <div>
     <label>Nombre de la planta *<input name="planta" required autocomplete="off"></label>
     <div class="row">
@@ -153,7 +153,13 @@
     if (centrar) mini.setView([p.lat, p.lng], p.aprox ? 14 : 17);
     est.innerHTML = `<b>${p.aprox ? 'Ubicación aproximada' : 'Ubicada'}</b> (${esc(p.como)}): ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}. ${p.aprox ? 'Revisa en el satélite y arrastra el punto al techo de la planta.' : 'Confirma en el satélite; si hace falta, arrastra el punto.'}`;
   }
-  function abrir() {
+  let editId = null;
+  function abrir(raw) {
+    f.reset(); pos = null; porGps = false; seq++; msg.textContent = ''; $('.ok', dlg).disabled = false;
+    editId = raw && raw.id ? raw.id : null;
+    $('.apT', dlg).textContent = editId ? 'Editar planta' : 'Agregar planta';
+    $('.ok', dlg).textContent = editId ? 'Guardar cambios' : 'Guardar planta';
+    est.textContent = 'Escribe la dirección y el punto se ubica solo. También puedes tocar el mapa o arrastrar el punto.';
     dlg.showModal();
     if (!mini) {
       mini = L.map('apMap', { zoomControl: true, attributionControl: false }).setView([10.99, -74.81], 12);
@@ -166,7 +172,15 @@
       L.control.layers({ 'Satélite': sat, 'Calles': calles }, null, { collapsed: false, position: 'topright' }).addTo(mini);
       mini.on('click', e => marcar({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), aprox: false, como: 'punto marcado en el mapa' }, false));
     }
-    setTimeout(() => mini.invalidateSize(), 50);
+    setTimeout(() => {
+      mini.invalidateSize();
+      if (raw) {
+        f.planta.value = raw.planta || ''; f.estado.value = /ejecuci/i.test(raw.estado || '') ? 'En ejecución' : 'Activa';
+        f.kwp.value = raw.kwp ?? ''; f.bat.value = raw.bateria_kwh ?? 0; f.dir.value = raw.direccion || ''; f.mun.value = raw.municipio || '';
+        f.dep.value = raw.departamento || ''; f.om.checked = !!raw.om; f.desde.value = /^\d{4}-\d{2}-\d{2}$/.test(raw.operacion_desde || '') ? raw.operacion_desde : '';
+        marcar({ lat: +raw.lat, lng: +raw.lng, aprox: !!raw.aproximada, como: 'ubicación guardada' });
+      } else if (pin) { mini.removeLayer(pin); pin = null; mini.setView([10.99, -74.81], 12); }
+    }, 50);
     f.planta.focus();
   }
 
@@ -208,32 +222,47 @@
     if (acc) { try { return (await pca.acquireTokenSilent({ scopes: CFG.scopes, account: acc })).accessToken; } catch {} }
     return (await pca.acquireTokenPopup({ scopes: CFG.scopes, prompt: acc ? undefined : 'select_account' })).accessToken;
   }
-  async function guardar(fields) {
+  async function lista() {
     const tk = await token(), H = { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' };
-    const g = async (u, o = {}) => { const r = await fetch('https://graph.microsoft.com/v1.0' + u, { ...o, headers: H }); if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200)); return r.json(); };
+    const g = async (u, o = {}) => { const r = await fetch('https://graph.microsoft.com/v1.0' + u, { ...o, headers: H }); if (!r.ok) throw new Error(r.status === 403 ? 'no tienes permiso para editar la lista' : r.status + ' ' + (await r.text()).slice(0, 200)); return r.status === 204 ? null : r.json(); };
     const site = await g(`/sites/${CFG.site}?$select=id`);
     const lists = await g(`/sites/${site.id}/lists?$select=id,displayName&$top=200`);
     const list = lists.value.find(l => l.displayName === CFG.list);
-    return g(`/sites/${site.id}/lists/${list.id}/items`, { method: 'POST', body: JSON.stringify({ fields }) });
+    return { g, base: `/sites/${site.id}/lists/${list.id}/items` };
+  }
+  async function guardar(fields, id) {
+    const { g, base } = await lista();
+    return id ? g(`${base}/${id}/fields`, { method: 'PATCH', body: JSON.stringify(fields) }) : g(base, { method: 'POST', body: JSON.stringify({ fields }) });
+  }
+  const cambio = (id, c) => { try { const k = 'plantas-cambios', o = JSON.parse(localStorage.getItem(k) || '{}'); o[id] = { t: Date.now(), ...c }; localStorage.setItem(k, JSON.stringify(o)); } catch {} };
+  async function borrar(raw) {
+    if (!confirm(`¿Borrar la planta "${raw.planta}"?\n\nSe quita del mapa y de la lista (queda en la papelera de reciclaje de SharePoint).`)) return;
+    try {
+      const { g, base } = await lista();
+      await g(`${base}/${raw.id}`, { method: 'DELETE' });
+      cambio(raw.id, { borrada: true });
+      location.reload();
+    } catch (err) { alert('No se pudo borrar: ' + (err.message || err)); }
   }
 
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const v = n => f[n].value.trim(), num = n => Number(String(f[n].value).replace(',', '.')) || 0;
-    if (!v('planta') || !f.kwp.value || !v('mun') || (!v('dir') && !porGps)) { msg.innerHTML = '<span class="err">Faltan el nombre, los kWp, la dirección o el municipio.</span>'; return; }
+    if (!v('planta') || !f.kwp.value || !v('mun') || (!v('dir') && !porGps && !editId)) { msg.innerHTML = '<span class="err">Faltan el nombre, los kWp, la dirección o el municipio.</span>'; return; }
     if (!pos) { msg.innerHTML = '<span class="err">Todavía no hay ubicación: espera a que se ubique, usa el GPS o toca el mapa.</span>'; return; }
     const btn = $('.ok', dlg); btn.disabled = true; msg.textContent = 'Guardando… (si te lo pide, inicia sesión con tu cuenta de Salva)';
     const dir = v('dir'), mun = v('mun'), dep = v('dep');
     try {
-      await guardar({
+      const res = await guardar({
         Title: v('planta'), Estado: f.estado.value, kWp: num('kwp'), BateriakWh: num('bat'), Direccion: dir, Municipio: mun, Departamento: dep,
         EnOyM: f.om.checked, Latitud: pos.lat, Longitud: pos.lng, Aproximada: !!pos.aprox, OperacionDesde: f.desde.value || '',
         DireccionUbicada: [dir, mun, dep].filter(Boolean).join(', '),
-      });
+      }, editId);
       // Se muestra ya en este navegador; para todos aparece con la próxima sincronización
       const nueva = { planta: v('planta'), estado: f.estado.value, kwp: num('kwp'), bateria_kwh: num('bat'), direccion: dir, municipio: mun, departamento: dep, om: f.om.checked, lat: pos.lat, lng: pos.lng, aproximada: !!pos.aprox, operacion_desde: f.desde.value || '', monitoreo: '', pendiente: Date.now() };
-      try { const k = 'plantas-nuevas', a = JSON.parse(localStorage.getItem(k) || '[]'); a.push(nueva); localStorage.setItem(k, JSON.stringify(a)); } catch {}
-      msg.textContent = 'Guardada. Ya está en la lista; todos la verán en el mapa en unos minutos.';
+      if (editId) { const { pendiente, ...v } = nueva; cambio(editId, { v }); }
+      else { nueva.id = res && res.id ? Number(res.id) : undefined; try { const k = 'plantas-nuevas', a = JSON.parse(localStorage.getItem(k) || '[]'); a.push(nueva); localStorage.setItem(k, JSON.stringify(a)); } catch {} }
+      msg.textContent = editId ? 'Cambios guardados.' : 'Guardada. Ya está en la lista; todos la verán en el mapa en unos minutos.';
       setTimeout(() => location.reload(), 1200);
     } catch (err) {
       btn.disabled = false;
@@ -241,5 +270,10 @@
     }
   });
 
-  document.addEventListener('click', e => { if (e.target.closest('.addp')) { e.preventDefault(); abrir(); } });
+  document.addEventListener('click', e => {
+    if (e.target.closest('.addp')) { e.preventDefault(); abrir(); return; }
+    const ed = e.target.closest('[data-ed]'), del = e.target.closest('[data-del]');
+    const p = (ed || del) && window.__pl && window.__pl[(ed || del).dataset[ed ? 'ed' : 'del']];
+    if (p && p.raw) { e.preventDefault(); ed ? abrir(p.raw) : borrar(p.raw); }
+  });
 })();

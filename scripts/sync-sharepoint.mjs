@@ -172,7 +172,7 @@ for (const it of items) {
   }
   if (lat === null || lng === null) continue;
   plantas.push({
-    planta: nombre, estado: /ejecuci/i.test(String(v('estado') ?? '')) ? 'En ejecución' : 'Activa',
+    id: Number(it.id), planta: nombre, estado: /ejecuci/i.test(String(v('estado') ?? '')) ? 'En ejecución' : 'Activa',
     kwp: num(v('kwp')) ?? 0, bateria_kwh: num(v('bat')) ?? 0, direccion: dir, municipio: mun, departamento: dep,
     om: yes(v('om')), lat, lng, aproximada: ap, operacion_desde: String(v('desde') ?? '').slice(0, 10), monitoreo: String(v('mon') ?? ''),
   });
