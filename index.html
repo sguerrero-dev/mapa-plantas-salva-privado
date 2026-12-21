@@ -73,7 +73,8 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .list small{grid-column:2;color:var(--mute);font-size:12.5px}
 .list strong{grid-row:1/3;grid-column:3;font-weight:600;font-size:14px;color:var(--gd)}
 .list .dot{grid-row:1/3}
-.omb{display:flex;gap:8px;margin:0 16px 10px}.omb button{flex:1;padding:0 8px}
+.omb{display:flex;gap:8px;margin:0 16px 10px}.omb button,.omb .addp{flex:1;padding:0 8px}
+.omb .addp{display:flex;align-items:center;justify-content:center;background:var(--g);color:#fff;border-radius:4px;font-weight:600;text-decoration:none;min-height:40px}
 .omh{margin:0 16px 10px;font-size:12.5px;color:var(--mute)}
 .ck{grid-row:1/3;width:18px;height:18px;border:2px solid var(--g);border-radius:3px;display:inline-grid;place-items:center;font-size:12px;color:#fff;margin-right:2px}
 .ck.on{background:var(--g)}
@@ -98,7 +99,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
  </div>
  <div class="side">
   <h2 id="lt">Plantas</h2>
-  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button></div>
+  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button><a class="addp" href="https://salvaenergy.sharepoint.com/sites/SalvaEnergy-FlujodeTrabajo/Lists/Plantas%20mapa/NewForm.aspx" target="_blank" rel="noopener">+ Agregar planta</a></div>
   <input id="q" type="search" placeholder="Buscar planta o municipio" aria-label="Buscar planta o municipio">
   <div class="list" id="list"></div>
  </div>
