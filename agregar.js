@@ -270,6 +270,23 @@
     }
   });
 
+  // Marcar o quitar O&M con un clic desde la ventanita de la planta
+  document.addEventListener('change', async e => {
+    const ck = e.target.closest('[data-om]'); if (!ck) return;
+    const p = window.__pl && window.__pl[ck.dataset.om]; if (!p || !p.raw || !p.raw.id) return;
+    const lab = ck.closest('.omck'), val = ck.checked;
+    lab && lab.classList.add('busy');
+    try {
+      await guardar({ EnOyM: val }, p.raw.id);
+      p.om = val; p.raw.om = val;
+      const { pendiente, ...v } = p.raw; cambio(p.raw.id, { v });
+      if (window.__refresh) window.__refresh(p.i);
+    } catch (err) {
+      ck.checked = !val;
+      alert('No se pudo cambiar O&M: ' + (err.message || err));
+    } finally { lab && lab.classList.remove('busy'); }
+  });
+
   document.addEventListener('click', e => {
     if (e.target.closest('.addp')) { e.preventDefault(); abrir(); return; }
     const ed = e.target.closest('[data-ed]'), del = e.target.closest('[data-del]');

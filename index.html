@@ -78,6 +78,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .list .dot{grid-row:1/3}
 .omb{display:flex;gap:8px;margin:0 16px 10px}.omb button,.omb .addp{flex:1;padding:0 8px}
 .omb .addp{display:flex;align-items:center;justify-content:center;background:var(--g);color:#fff;border-radius:4px;font-weight:600;text-decoration:none;min-height:40px}
+.omck{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:6px 12px;border:1.5px solid #166749;border-radius:4px;cursor:pointer;font-weight:600;color:#0f4a35;user-select:none}.omck input{width:18px;height:18px;margin:0;accent-color:#166749;cursor:pointer}.omck:has(input:checked){background:#166749;color:#fff}.omck.busy{opacity:.6;pointer-events:none}
 .pact{display:flex;gap:6px;margin-top:8px}.pact button{min-height:32px;font-size:13px;padding:0 10px}
 .omh{margin:0 16px 10px;font-size:12.5px;color:var(--mute)}
 .ck{grid-row:1/3;width:18px;height:18px;border:2px solid var(--g);border-radius:3px;display:inline-grid;place-items:center;font-size:12px;color:#fff;margin-right:2px}
@@ -125,6 +126,7 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 const COL={1:'#166749',3:'#f2a900'};
 const pl=P.map(([n,s,kw,lat,lng,town,dep,addr,on,src,bat,om,ap,raw],i)=>({i,n,s,kw,lat,lng,town,dep,addr,on,src,bat:bat||0,om:!!om,ap:!!ap,raw}));
 window.__pl=pl;
+window.__refresh=i=>{kpis();draw();if(i!=null&&mk[i])mk[i].openPopup()};
 if(upd){const sb=document.querySelector('.sub');const f=new Date(upd+'T12:00:00');if(sb&&!isNaN(f))sb.textContent=sb.textContent.replace(/\d{1,2} de \w+ de \d{4}/,'actualizado el '+f.toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'}))}
 const seen={};
 for(const p of pl){const k=p.lat+','+p.lng;const c=seen[k]=(seen[k]||0)+1;const a=c*2.1;p.plat=c>1?p.lat+0.0022*Math.sin(a):p.lat;p.plng=c>1?p.lng+0.0022*Math.cos(a):p.lng}
@@ -170,7 +172,7 @@ function draw(){
   if(!vis(p))continue;
   const r=6+Math.sqrt(p.kw||4)*1.7;
   const m=L.circleMarker([p.plat,p.plng],{radius:r,color:'#fff',weight:1.5,fillColor:COL[p.s],fillOpacity:.92});
-  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id?`<div class="pact"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
+  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id&&p.s===1?`<label class="omck"><input type="checkbox" data-om="${p.i}"${p.om?' checked':''}><span>O&amp;M</span></label>`:''}${p.raw&&p.raw.id?`<div class="pact"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
  }
@@ -222,6 +224,6 @@ const kc='plantas-cambios',c=JSON.parse(localStorage.getItem(kc)||'{}');for(cons
 getJ('https://raw.githubusercontent.com/sguerrero-dev/mapa-plantas-salva-privado/main/plantas.json').catch(()=>getJ('plantas.json')).then(conNuevas).then(d=>{const P=toP(d);if(!P.length)throw 0;start(P,d.actualizado)}).catch(()=>start(P0));
 </script>
 <script src="vendor/msal-browser.min.js"></script>
-<script src="agregar.js?v=6"></script>
+<script src="agregar.js?v=7"></script>
 </body>
 </html>
