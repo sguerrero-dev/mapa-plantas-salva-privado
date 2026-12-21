@@ -1,20 +1,16 @@
 # Plantas desde SharePoint
 
-El mapa lee `plantas.json`. Cada 15 minutos, la acción **Sincronizar plantas desde SharePoint** lee la lista de SharePoint, ubica las direcciones nuevas o cambiadas (OpenStreetMap), guarda Latitud/Longitud en la lista y actualiza `plantas.json`.
+**Lista:** [Plantas mapa](https://salvaenergy.sharepoint.com/sites/SalvaEnergy-FlujodeTrabajo/Lists/Plantas%20mapa), en el sitio Salva Energy – Flujo de Trabajo.
 
-## 1. Lista de SharePoint
-Crear la lista desde `Plantas mapa.xlsx` (Nuevo → Lista → Desde Excel) con el nombre **Plantas mapa**. Tipos:
-- Planta: texto · Estado: opción (Activa / En ejecución) · kWp, BateriakWh, Latitud, Longitud: número
-- Direccion, Municipio, Departamento, OperacionDesde, Monitoreo, DireccionUbicada: texto
-- EnOyM, Aproximada: Sí/No (o texto Sí/No)
+Cada 15 minutos la acción **Sincronizar plantas desde SharePoint** lee la lista, ubica las plantas nuevas o con dirección cambiada, guarda Latitud y Longitud en la lista y actualiza `plantas.json`, que es lo que muestra el mapa. También se puede correr a mano: Actions → Sincronizar plantas desde SharePoint → Run workflow.
 
-Para agregar una planta basta con Planta, Estado, kWp, Direccion, Municipio y Departamento. Latitud y Longitud se llenan solas; si quedan mal, se corrigen a mano en la lista.
+## Agregar una planta
+Llenar Planta, Estado, kWp, Dirección, Municipio y Departamento. Batería kWh y En O&M si aplican. Latitud, Longitud, Ubicación aproximada y Dirección ubicada se llenan solas.
 
-## 2. Registro de aplicación en Azure (Entra ID de Salva)
-Registros de aplicaciones → Nuevo → nombre `mapa-plantas` → Permisos de API → Microsoft Graph → Permisos de aplicación → `Sites.ReadWrite.All` → Conceder consentimiento de administrador. Certificados y secretos → Nuevo secreto.
+- Direcciones tipo "Calle 82 # 53-86" se ubican en el cruce de las dos vías (OpenStreetMap).
+- Si solo encuentra el barrio, la vía o el municipio, marca **Ubicación aproximada**.
+- Para corregir un punto, escribir Latitud y Longitud a mano: no se vuelven a calcular mientras no cambie la dirección.
 
-## 3. GitHub (Settings → Secrets and variables → Actions)
-Secretos: `AZ_TENANT_ID`, `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`
-Variables: `SP_SITE` = `TUEMPRESA.sharepoint.com:/sites/NOMBRE-DEL-SITIO`, `SP_LIST` = `Plantas mapa`
-
-Probar: Actions → Sincronizar plantas desde SharePoint → Run workflow.
+## Conexión
+- App en Entra ID de Salva: `mapa-plantas` (2276e179-9f82-424b-b10e-16d90e34a587), permiso de aplicación Sites.ReadWrite.All con consentimiento de administrador.
+- Sin secretos: la app tiene una credencial federada que confía en los flujos de la rama `main` de este repo (GitHub OIDC).
