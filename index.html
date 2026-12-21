@@ -135,7 +135,7 @@ const isOm=p=>p.s===1&&p.om;
 function kpis(){
 const omp=pl.filter(isOm),omkw=omp.reduce((a,p)=>a+p.kw,0);
 document.getElementById('kpis').innerHTML=[
- [act.length+exe.length+NOLOC,'proyectos en total'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[omp.length,'plantas en O&M',fmt(Math.round(omkw*10)/10)+' kWp en O&M'],[fmt(bkwh)+' kWh','almacenamiento instalado']
+ [act.length+exe.length+NOLOC,'proyectos en total'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[omp.length,'plantas en O&M',fmt(Math.round(omkw*10)/10)+' kWp en O&M']
 ].map(([b,s,x],i)=>{if(i===0)x=`${act.length} plantas activas / ${exe.length+NOLOC} en ejecución`;return `<div><b>${esc(b)}</b><span>${esc(s)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`}).join('');
 }
 kpis();
