@@ -673,6 +673,22 @@
    "aproximada": true,
    "operacion_desde": "",
    "monitoreo": ""
+  },
+  {
+   "id": 48,
+   "planta": "Luis Carlos Perez",
+   "estado": "Activa",
+   "kwp": 36,
+   "bateria_kwh": 32.2,
+   "direccion": "Condominio Estuario, casa 68, Serena del Mar",
+   "municipio": "Cartagena",
+   "departamento": "Bolívar",
+   "om": false,
+   "lat": 10.5068,
+   "lng": -75.4702,
+   "aproximada": true,
+   "operacion_desde": "",
+   "monitoreo": "SEMS+ (GoodWe)"
   }
  ]
 }
