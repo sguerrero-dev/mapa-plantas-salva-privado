@@ -616,21 +616,6 @@
    "aproximada": false,
    "operacion_desde": "",
    "monitoreo": "Proyecto en ejecución"
-  },
-  {
-   "planta": "PRUEBA borrar",
-   "estado": "Activa",
-   "kwp": 5,
-   "bateria_kwh": 0,
-   "direccion": "Carrera 53 # 82-86",
-   "municipio": "Barranquilla",
-   "departamento": "Atlántico",
-   "om": true,
-   "lat": 11.00668,
-   "lng": -74.81279,
-   "aproximada": false,
-   "operacion_desde": "",
-   "monitoreo": ""
   }
  ]
 }
