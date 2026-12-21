@@ -31,13 +31,16 @@
     return { a: `${t} ${n(m[2])}`, b: `${CRUCE[t]} ${n(m[3])}` };
   }
   const flat = g => g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
-  const same = (x, y) => String(x || '').replace(/\s+/g, '').toLowerCase() === y.replace(/\s+/g, '').toLowerCase();
+  const same = (x, y) => { const n = String(x || '').replace(/\s+/g, '').toLowerCase(), v = y.replace(/\s+/g, '').toLowerCase(); return n === v || n === 'avenida' + v || n === 'av' + v || n === 'av.' + v; };
   async function lineas(via, mun, dep) {
-    const j = await nomi('search', { q: [via, mun, dep, 'Colombia'].filter(Boolean).join(', '), limit: 40, polygon_geojson: 1, countrycodes: 'co,ec' }) || [];
+    const q = v => nomi('search', { q: [v, mun, dep, 'Colombia'].filter(Boolean).join(', '), limit: 50, polygon_geojson: 1, dedupe: 0, countrycodes: 'co,ec' }).then(j => j || []);
+    const j = [...await q(via), ...await q('Avenida ' + via)];
     return j.filter(x => same(x.name, via)).flatMap(x => flat(x.geojson));
   }
   function cruce(A, B) {
     const k = 111320, cos = Math.cos((A[0]?.[0]?.[1] || 10) * Math.PI / 180), P = ([lng, lat]) => [lng * k * cos, lat * k];
+    const out = (x, y, aprox, como) => ({ lat: +(y / k).toFixed(5), lng: +(x / k / cos).toFixed(5), aprox, como });
+    // 1) Las dos vías se tocan: cruce exacto
     const segPt = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy]; };
     let best = { d: Infinity };
     for (const la of A) for (const lb of B) for (let i = 1; i < la.length; i++) for (let j = 1; j < lb.length; j++) {
@@ -47,11 +50,22 @@
         if (d < best.d) best = { d, x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 };
       }
     }
-    return best.d < 250 ? { lat: +(best.y / k).toFixed(5), lng: +(best.x / k / cos).toFixed(5), aprox: false, como: 'cruce de vías' } : null;
-  }
-  async function libre(q) {
-    const j = await nomi('search', { q, limit: 1, countrycodes: 'co,ec' });
-    return j && j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5), aprox: ZONA.includes(j[0].addresstype) } : null;
+    if (best.d < 60) return out(best.x, best.y, false, 'cruce de vías');
+    // 2) En el mapa falta un tramo: se prolongan las vías desde sus extremos
+    const inter = (p1, p2, q1, q2) => { const r = [p2[0] - p1[0], p2[1] - p1[1]], s = [q2[0] - q1[0], q2[1] - q1[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null; const t = ((q1[0] - p1[0]) * s[1] - (q1[1] - p1[1]) * s[0]) / den, u = ((q1[0] - p1[0]) * r[1] - (q1[1] - p1[1]) * r[0]) / den; return { t, u, x: p1[0] + t * r[0], y: p1[1] + t * r[1] }; };
+    const e = (t, first, last, L) => t >= 0 && t <= 1 ? 0 : (t < 0 && first) ? -t * L : (t > 1 && last) ? (t - 1) * L : Infinity;
+    let ext = { d: Infinity };
+    for (const la of A) for (const lb of B) {
+      const a = la.map(P), b = lb.map(P);
+      for (let i = 1; i < a.length; i++) for (let j = 1; j < b.length; j++) {
+        const I = inter(a[i - 1], a[i], b[j - 1], b[j]); if (!I) continue;
+        const d = e(I.t, i === 1, i === a.length - 1, Math.hypot(a[i][0] - a[i - 1][0], a[i][1] - a[i - 1][1])) + e(I.u, j === 1, j === b.length - 1, Math.hypot(b[j][0] - b[j - 1][0], b[j][1] - b[j - 1][1]));
+        if (d < ext.d) ext = { d, x: I.x, y: I.y };
+      }
+    }
+    if (ext.d < 150) return out(ext.x, ext.y, false, 'cruce de vías');
+    if (ext.d < 900) return out(ext.x, ext.y, true, 'cruce estimado');
+    return best.d < 250 ? out(best.x, best.y, true, 'cruce estimado') : null;
   }
   async function ubicar(dir, mun, dep) {
     const v = dir && parseDir(dir);
@@ -88,7 +102,7 @@
   .ap input,.ap select{display:block;width:100%;margin-top:3px;font:inherit;font-size:15px;min-height:40px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
   .ap .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .ap label.ck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;margin-top:6px}.ap label.ck input{display:inline-block;flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}
-  #apMap{height:300px;border:1px solid var(--line);background:var(--sea)}
+  #apMap{height:340px;border:1px solid var(--line);background:var(--sea)}
   .ap .gps{width:100%;margin-top:8px}
   .ap .est{font-size:13px;min-height:40px;margin:8px 0 0;color:var(--mute)}
   .ap .est b{color:var(--gd)}
@@ -136,13 +150,19 @@
     if (!pin) { pin = L.marker([p.lat, p.lng], { draggable: true }).addTo(mini); pin.on('dragend', () => { const ll = pin.getLatLng(); marcar({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), aprox: false, como: 'punto ajustado a mano' }, false); }); }
     else pin.setLatLng([p.lat, p.lng]);
     if (centrar) mini.setView([p.lat, p.lng], p.aprox ? 14 : 17);
-    est.innerHTML = `<b>${p.aprox ? 'Ubicación aproximada' : 'Ubicada'}</b> (${esc(p.como)}): ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.aprox ? '. Arrastra el punto o toca el mapa para precisarla.' : ''}`;
+    est.innerHTML = `<b>${p.aprox ? 'Ubicación aproximada' : 'Ubicada'}</b> (${esc(p.como)}): ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}. ${p.aprox ? 'Revisa en el satélite y arrastra el punto al techo de la planta.' : 'Confirma en el satélite; si hace falta, arrastra el punto.'}`;
   }
   function abrir() {
     dlg.showModal();
     if (!mini) {
       mini = L.map('apMap', { zoomControl: true, attributionControl: false }).setView([10.99, -74.81], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mini);
+      const calles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+      const sat = L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: .8 }),
+      ]).addTo(mini);
+      L.control.layers({ 'Satélite': sat, 'Calles': calles }, null, { collapsed: false, position: 'topright' }).addTo(mini);
       mini.on('click', e => marcar({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), aprox: false, como: 'punto marcado en el mapa' }, false));
     }
     setTimeout(() => mini.invalidateSize(), 50);
