@@ -168,7 +168,8 @@ const mk={};
 const omOnly=document.getElementById('omOnly');
 const fA=document.getElementById('fA'),fE=document.getElementById('fE'),q=document.getElementById('q');
 const batB=()=>document.getElementById('batOnly').getAttribute('aria-pressed')==='true';
-const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!batB()||p.bat>0)&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
+const omB=()=>document.getElementById('omOnly').getAttribute('aria-pressed')==='true';
+const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!batB()||p.bat>0)&&(!omB()||isOm(p))&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
 const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^bogota.*$/,'bogota').trim();
 function draw(){
  pts.clearLayers();
@@ -179,6 +180,7 @@ function draw(){
   m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.ap?'<br><i style="color:#566760">Ubicación aproximada</i>':''}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}${p.raw&&p.raw.id?`<div class="pact"><div class="pbtn"><button type="button" data-ed="${p.i}">✏️ Editar</button><button type="button" data-del="${p.i}">🗑️ Borrar</button></div><div class="chk"><label class="omck${p.s!==1?' off':''}"><input type="checkbox" data-om="${p.i}"${isOm(p)?' checked':''}${p.s!==1?' disabled':''}><span>O&amp;M</span></label><label class="omck ej"><input type="checkbox" data-ej="${p.i}"${p.s===3?' checked':''}><span>En ejecución</span></label></div></div>`:''}${p.raw&&p.raw.pendiente?'<br><i style="color:#566760">Pendiente de publicar para todos</i>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
+  if(omB()&&isOm(p))L.marker([p.plat,p.plng],{icon:L.divIcon({className:'bico',html:'🔧',iconSize:[18,18],iconAnchor:batB()&&p.bat>0?[-2,9]:[9,9]}),interactive:false,keyboard:false}).addTo(pts);
   if(batB()&&p.bat>0)L.marker([p.plat,p.plng],{icon:L.divIcon({className:'bico',html:'🔋',iconSize:[18,18]}),interactive:false,keyboard:false}).addTo(pts);
  }
  list();
