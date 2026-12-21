@@ -3,17 +3,26 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 const { AZ_TENANT_ID, AZ_CLIENT_ID, AZ_CLIENT_SECRET, SP_SITE, SP_LIST } = process.env;
-for (const [k, v] of Object.entries({ AZ_TENANT_ID, AZ_CLIENT_ID, AZ_CLIENT_SECRET, SP_SITE, SP_LIST }))
+for (const [k, v] of Object.entries({ AZ_TENANT_ID, AZ_CLIENT_ID, SP_SITE, SP_LIST }))
   if (!v) { console.warn(`Falta ${k}: todavía no está configurada la conexión con SharePoint. No se hace nada.`); process.exit(0); }
 
 const G = 'https://graph.microsoft.com/v1.0';
 const UA = 'mapa-plantas-salva (github.com/sguerrero-dev/mapa-plantas-salva-privado)';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// Sin secretos: GitHub entrega un token propio (OIDC) que Microsoft acepta por la credencial federada
+async function assertion() {
+  const { ACTIONS_ID_TOKEN_REQUEST_URL: u, ACTIONS_ID_TOKEN_REQUEST_TOKEN: t } = process.env;
+  if (!u || !t) throw new Error('Falta permiso id-token en el flujo de GitHub');
+  const r = await fetch(u + '&audience=api://AzureADTokenExchange', { headers: { Authorization: 'Bearer ' + t } });
+  return (await r.json()).value;
+}
 async function token() {
+  const cred = AZ_CLIENT_SECRET ? { client_secret: AZ_CLIENT_SECRET }
+    : { client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: await assertion() };
   const r = await fetch(`https://login.microsoftonline.com/${AZ_TENANT_ID}/oauth2/v2.0/token`, {
     method: 'POST',
-    body: new URLSearchParams({ client_id: AZ_CLIENT_ID, client_secret: AZ_CLIENT_SECRET, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }),
+    body: new URLSearchParams({ client_id: AZ_CLIENT_ID, ...cred, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }),
   });
   const j = await r.json();
   if (!j.access_token) throw new Error('No se pudo iniciar sesión en Microsoft: ' + (j.error_description || j.error));
@@ -53,7 +62,7 @@ for (const [k, al] of Object.entries(ALIAS)) {
   for (const a of al) { const c = cols.find(c => norm(c.name) === a || norm(c.displayName) === a); if (c) { C[k] = c.name; break; } }
 }
 // Si existe una columna "Planta", esa es el nombre; si no, el Título
-if (C.planta === 'Title' && cols.find(c => norm(c.displayName) === 'planta' && c.name !== 'Title')) C.planta = cols.find(c => norm(c.displayName) === 'planta').name;
+C.planta = cols.find(c => c.name === 'Planta') ? 'Planta' : 'Title';
 console.log('Columnas encontradas:', C);
 for (const k of ['planta', 'estado', 'dir', 'mun']) if (!C[k]) throw new Error(`Falta la columna ${ALIAS[k][0]} en la lista`);
 

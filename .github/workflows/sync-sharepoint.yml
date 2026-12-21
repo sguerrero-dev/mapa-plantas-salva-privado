@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
 concurrency: sync-plantas
 jobs:
   sync:
@@ -17,11 +18,10 @@ jobs:
       - name: Leer la lista y ubicar direcciones
         run: node scripts/sync-sharepoint.mjs
         env:
-          AZ_TENANT_ID: ${{ secrets.AZ_TENANT_ID }}
-          AZ_CLIENT_ID: ${{ secrets.AZ_CLIENT_ID }}
-          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET }}
-          SP_SITE: ${{ vars.SP_SITE }}
-          SP_LIST: ${{ vars.SP_LIST }}
+          AZ_TENANT_ID: ef96ce33-bf4b-40b7-9954-1838a49c0f36
+          AZ_CLIENT_ID: 2276e179-9f82-424b-b10e-16d90e34a587
+          SP_SITE: salvaenergy.sharepoint.com:/sites/SalvaEnergy-FlujodeTrabajo
+          SP_LIST: Plantas mapa
       - name: Guardar cambios
         run: |
           if git diff --quiet plantas.json; then echo "Nada que guardar"; exit 0; fi
