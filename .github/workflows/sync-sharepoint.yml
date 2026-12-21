@@ -1,0 +1,32 @@
+name: Sincronizar plantas desde SharePoint
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sync-plantas
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Leer la lista y ubicar direcciones
+        run: node scripts/sync-sharepoint.mjs
+        env:
+          AZ_TENANT_ID: ${{ secrets.AZ_TENANT_ID }}
+          AZ_CLIENT_ID: ${{ secrets.AZ_CLIENT_ID }}
+          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET }}
+          SP_SITE: ${{ vars.SP_SITE }}
+          SP_LIST: ${{ vars.SP_LIST }}
+      - name: Guardar cambios
+        run: |
+          if git diff --quiet plantas.json; then echo "Nada que guardar"; exit 0; fi
+          git config user.name "sync-sharepoint"
+          git config user.email "actions@users.noreply.github.com"
+          git add plantas.json
+          git commit -m "Plantas actualizadas desde SharePoint"
+          git push
