@@ -73,6 +73,14 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .list small{grid-column:2;color:var(--mute);font-size:12.5px}
 .list strong{grid-row:1/3;grid-column:3;font-weight:600;font-size:14px;color:var(--gd)}
 .list .dot{grid-row:1/3}
+.omb{display:flex;gap:8px;margin:0 16px 10px}.omb button{flex:1;padding:0 8px}
+.omh{margin:0 16px 10px;font-size:12.5px;color:var(--mute)}
+.ck{grid-row:1/3;width:18px;height:18px;border:2px solid var(--g);border-radius:3px;display:inline-grid;place-items:center;font-size:12px;color:#fff;margin-right:2px}
+.ck.on{background:var(--g)}
+.omt{display:inline-block;margin-left:6px;padding:0 5px;border-radius:3px;background:var(--g);color:#fff;font-size:11px;font-weight:600}
+.list button[aria-checked=true]{background:var(--gl)}
+.list button.off{opacity:.45;cursor:default}
+.list.pick button{grid-template-columns:22px 14px minmax(0,1fr) auto}.list.pick small{grid-column:3}.list.pick strong{grid-column:4}
 .note{font-size:13px;color:var(--mute);margin-top:12px;max-width:110ch}
 </style>
 <div class="grid">
@@ -90,6 +98,8 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
  </div>
  <div class="side">
   <h2 id="lt">Plantas</h2>
+  <div class="omb"><button id="omMode" aria-pressed="false">Escoger plantas O&amp;M</button><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button></div>
+  <p class="omh" id="omh" hidden>Toca las plantas activas para marcarlas o quitarlas de O&amp;M. Se guarda en este navegador.</p>
   <input id="q" type="search" placeholder="Buscar planta o municipio" aria-label="Buscar planta o municipio">
   <div class="list" id="list"></div>
  </div>
@@ -118,9 +128,17 @@ const NOLOC=0;
 const NOLOC_KW=0;
 const ekw=exe.reduce((a,p)=>a+p.kw,0)+NOLOC_KW;
 const bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
+const OM0=[];
+let om;try{om=new Set(JSON.parse(localStorage.getItem('om-salva')||'null')||OM0)}catch(e){om=new Set(OM0)}
+const saveOm=()=>{try{localStorage.setItem('om-salva',JSON.stringify([...om]))}catch(e){}};
+const isOm=p=>p.s===1&&om.has(p.n);
+function kpis(){
+const omp=pl.filter(isOm),omkw=omp.reduce((a,p)=>a+p.kw,0);
 document.getElementById('kpis').innerHTML=[
- [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
+ [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total',fmt(Math.round(kw))+' kWp instalados / '+fmt(Math.round(ekw))+' kWp en ejecución'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length+' BESS','plantas con almacenamiento',fmt(bkwh)+' kWh de almacenamiento'],[omp.length,'plantas en O&M',fmt(Math.round(omkw*10)/10)+' kWp en O&M'],[fmt(bkwh)+' kWh','almacenamiento instalado']
 ].map(([b,s,x],i)=>{if(i===0)x=`${act.length} plantas activas / ${exe.length+NOLOC} en ejecución`;return `<div><b>${esc(b)}</b><span>${esc(s)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`}).join('');
+}
+kpis();
 
 const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85],[16,-64]]});
 const landStyle=()=>({color:css('--dep'),weight:1,fillColor:css('--land'),fillOpacity:1});
@@ -138,6 +156,7 @@ const cityL=L.layerGroup().addTo(map);
 [["BARRANQUILLA",10.985,-74.80],["CARTAGENA",10.41,-75.53],["SANTA MARTA",11.24,-74.20],["SOLEDAD",10.91,-74.77],["PUERTO COLOMBIA",11.0,-74.955],["BOGOTÁ",4.71,-74.07],["MEDELLÍN",6.24,-75.58],["ECUADOR",-1.45,-78.3],["QUITO",-0.18,-78.47],["GUAYAQUIL",-2.19,-79.89]].forEach(([n,a,b])=>L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng([a,b]).setContent(n).addTo(cityL));
 const pts=L.layerGroup().addTo(map);
 const mk={};
+const omMode=document.getElementById('omMode'),omOnly=document.getElementById('omOnly');
 const fA=document.getElementById('fA'),fE=document.getElementById('fE'),q=document.getElementById('q');
 const vis=p=>(p.s===1?fA.checked:fE.checked);
 function draw(){
@@ -146,7 +165,7 @@ function draw(){
   if(!vis(p))continue;
   const r=6+Math.sqrt(p.kw||4)*1.7;
   const m=L.circleMarker([p.plat,p.plng],{radius:r,color:'#fff',weight:1.5,fillColor:COL[p.s],fillOpacity:.92});
-  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}`);
+  m.bindPopup(`<b>${esc(p.n)}</b><br><span style="color:${COL[p.s]};font-weight:600">${p.s===1?'Activa':'En ejecución'}</span>${isOm(p)?' <span class="omt">O&amp;M</span>':''}${p.kw?' · '+fmt(p.kw)+' kWp':''}${p.bat?'<br>🔋 Batería '+fmt(p.bat)+' kWh':''}<br>${esc(p.addr)}<br>${esc(p.town)}, ${esc(p.dep)}${p.on?'<br>En operación desde '+esc(p.on):''}${p.src?'<br><span style="color:#566760">'+esc(p.src)+'</span>':''}`);
   m.bindTooltip(esc(p.n),{permanent:true,direction:'right',className:'nm',offset:[r-2,0]});
   m.addTo(pts);mk[p.i]=m;
  }
@@ -154,23 +173,28 @@ function draw(){
 }
 function list(){
  const t=q.value.trim().toLowerCase();
- const rows=pl.filter(p=>vis(p)&&(!t||(p.n+' '+p.town).toLowerCase().includes(t))).sort((a,b)=>a.s-b.s||b.kw-a.kw||a.n.localeCompare(b.n));
+ const pick=omMode.getAttribute('aria-pressed')==='true',only=omOnly.getAttribute('aria-pressed')==='true';
+ document.getElementById('list').classList.toggle('pick',pick);
+ const rows=pl.filter(p=>vis(p)&&(!only||isOm(p))&&(!t||(p.n+' '+p.town).toLowerCase().includes(t))).sort((a,b)=>a.s-b.s||b.kw-a.kw||a.n.localeCompare(b.n));
  document.getElementById('lt').textContent=`Plantas (${rows.length})`;
- document.getElementById('list').innerHTML=rows.map(p=>`<button data-i="${p.i}"><span class="dot" style="background:${COL[p.s]}"></span><span>${esc(p.n)}</span><small>${esc(p.town)} · ${p.s===1?'activa':'en ejecución'}${p.bat?' · batería '+fmt(p.bat)+' kWh':''}</small><strong>${p.kw?fmt(p.kw)+' kWp':''}</strong></button>`).join('')||'<p style="padding:16px;color:var(--mute)">Sin resultados.</p>';
+ document.getElementById('list').innerHTML=rows.map(p=>`<button data-i="${p.i}"${pick&&p.s!==1?' class="off" aria-disabled="true"':''}${pick&&p.s===1?` role="checkbox" aria-checked="${isOm(p)}"`:''}>${pick?`<span class="ck${isOm(p)?' on':''}">${isOm(p)?'✓':''}</span>`:''}<span class="dot" style="background:${COL[p.s]}"></span><span>${esc(p.n)}${isOm(p)?'<span class="omt">O&amp;M</span>':''}</span><small>${esc(p.town)} · ${p.s===1?'activa':'en ejecución'}${p.bat?' · batería '+fmt(p.bat)+' kWh':''}</small><strong>${p.kw?fmt(p.kw)+' kWp':''}</strong></button>`).join('')||'<p style="padding:16px;color:var(--mute)">Sin resultados.</p>';
 }
 const vB=document.getElementById('vBq'),vK=document.getElementById('vCar'),vC=document.getElementById('vCol'),vE=document.getElementById('vEc');
 const B={bq:[[10.89,-74.94],[11.06,-74.73]],car:L.latLngBounds(pl.map(p=>[p.lat,p.lng])).pad(.08),col:[[-4.3,-79.2],[12.6,-66.8]],ec:[[-5.1,-81.2],[1.6,-75.1]]};
 function view(w){[[vB,'bq'],[vK,'car'],[vC,'col'],[vE,'ec']].forEach(([b,k])=>b.setAttribute('aria-pressed',k===w));map.fitBounds(B[w])}
 vB.addEventListener('click',()=>view('bq'));vK.addEventListener('click',()=>view('car'));vC.addEventListener('click',()=>view('col'));vE.addEventListener('click',()=>view('ec'));
-fA.addEventListener('change',draw);fE.addEventListener('change',draw);q.addEventListener('input',list);
-document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=mk[b.dataset.i];[vB,vK,vC,vE].forEach(x=>x.setAttribute('aria-pressed',false));map.setView(m.getLatLng(),14);m.openPopup()});
+fA.addEventListener('change',draw);
+omMode.addEventListener('click',()=>{const on=omMode.getAttribute('aria-pressed')!=='true';omMode.setAttribute('aria-pressed',on);document.getElementById('omh').hidden=!on;list()});
+omOnly.addEventListener('click',()=>{omOnly.setAttribute('aria-pressed',omOnly.getAttribute('aria-pressed')!=='true');draw()});fE.addEventListener('change',draw);q.addEventListener('input',list);
+document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(omMode.getAttribute('aria-pressed')==='true'){const p=pl[b.dataset.i];if(p.s!==1)return;om.has(p.n)?om.delete(p.n):om.add(p.n);saveOm();kpis();draw();return}const m=mk[b.dataset.i];[vB,vK,vC,vE].forEach(x=>x.setAttribute('aria-pressed',false));map.setView(m.getLatLng(),14);m.openPopup()});
 const far=()=>document.getElementById('map').classList.toggle('far',map.getZoom()<9);
 map.on('zoomend',far);
 draw();view('car');far();
 const re=()=>{land.setStyle(landStyle);geo.setStyle(depStyle);ecL.setStyle(depStyle)};
 new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
-addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:p.n,Estado:p.s===1?'Activa':'En ejecución',kWp:p.kw||'',Municipio:p.town,Departamento:p.dep,Detalle:p.addr}))));
+addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:p.n,Estado:p.s===1?'Activa':'En ejecución','O&M':isOm(p)?'Sí':'',kWp:p.kw||'',Municipio:p.town,Departamento:p.dep,Detalle:p.addr}))));
 }
 </script>
 </body>
