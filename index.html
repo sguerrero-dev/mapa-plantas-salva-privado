@@ -99,7 +99,7 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
  </div>
  <div class="side">
   <h2 id="lt">Plantas</h2>
-  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button><a class="addp" href="https://salvaenergy.sharepoint.com/sites/SalvaEnergy-FlujodeTrabajo/Lists/Plantas%20mapa/NewForm.aspx" target="_blank" rel="noopener">+ Agregar planta</a></div>
+  <div class="omb"><button id="omOnly" aria-pressed="false">Ver solo O&amp;M</button><button type="button" class="addp">+ Agregar planta</button></div>
   <input id="q" type="search" placeholder="Buscar planta o municipio" aria-label="Buscar planta o municipio">
   <div class="list" id="list"></div>
  </div>
@@ -194,7 +194,10 @@ addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:
 }
 const toP=d=>d.plantas.filter(x=>x.planta&&isFinite(x.lat)&&isFinite(x.lng)&&x.lat!==null).map(x=>[x.planta,/ejecuci/i.test(x.estado||'')?3:1,+x.kwp||0,+x.lat,+x.lng,x.municipio||'',x.departamento||'',x.direccion||'',x.operacion_desde||'',x.monitoreo||'',+x.bateria_kwh||0,!!x.om,!!x.aproximada]);
 const getJ=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
-getJ('https://raw.githubusercontent.com/sguerrero-dev/mapa-plantas-salva-privado/main/plantas.json').catch(()=>getJ('plantas.json')).then(d=>{const P=toP(d);if(!P.length)throw 0;start(P,d.actualizado)}).catch(()=>start(P0));
+const conNuevas=d=>{try{const k='plantas-nuevas',n=JSON.parse(localStorage.getItem(k)||'[]').filter(x=>Date.now()-x.pendiente<864e5&&!d.plantas.some(y=>y.planta===x.planta));localStorage.setItem(k,JSON.stringify(n));d.plantas=d.plantas.concat(n)}catch(e){}return d};
+getJ('https://raw.githubusercontent.com/sguerrero-dev/mapa-plantas-salva-privado/main/plantas.json').catch(()=>getJ('plantas.json')).then(conNuevas).then(d=>{const P=toP(d);if(!P.length)throw 0;start(P,d.actualizado)}).catch(()=>start(P0));
 </script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="agregar.js"></script>
 </body>
 </html>

@@ -1,0 +1,224 @@
+// Agregar planta desde el mapa: ubica por dirección (mientras se escribe), por GPS o tocando el mini-mapa,
+// y la guarda en la lista "Plantas mapa" de SharePoint con la cuenta de Microsoft de Salva.
+(() => {
+  const CFG = {
+    clientId: '2276e179-9f82-424b-b10e-16d90e34a587',
+    tenant: 'ef96ce33-bf4b-40b7-9954-1838a49c0f36',
+    site: 'salvaenergy.sharepoint.com:/sites/SalvaEnergy-FlujodeTrabajo',
+    list: 'Plantas mapa',
+    scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All'],
+  };
+  const DEPS = ['Atlántico', 'Bolívar', 'Magdalena', 'Sucre', 'Córdoba', 'Cesar', 'La Guajira', 'Antioquia', 'Cundinamarca', 'Santander'];
+  const $ = (s, r = document) => r.querySelector(s);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- Ubicación (OpenStreetMap) ----------
+  const ZONA = ['road', 'suburb', 'neighbourhood', 'quarter', 'city_district', 'city', 'town', 'village', 'municipality', 'county', 'state', 'hamlet', 'residential', 'postcode', 'region', 'country'];
+  let lastCall = 0;
+  async function nomi(path, params) {
+    const wait = 1100 - (Date.now() - lastCall); if (wait > 0) await sleep(wait);
+    lastCall = Date.now();
+    const r = await fetch(`https://nominatim.openstreetmap.org/${path}?` + new URLSearchParams({ format: 'json', 'accept-language': 'es', ...params }));
+    return r.ok ? r.json() : null;
+  }
+  const TIPO = { calle: 'Calle', cl: 'Calle', cll: 'Calle', clle: 'Calle', carrera: 'Carrera', cra: 'Carrera', kr: 'Carrera', kra: 'Carrera', cr: 'Carrera', crr: 'Carrera', diagonal: 'Diagonal', dg: 'Diagonal', diag: 'Diagonal', transversal: 'Transversal', tv: 'Transversal', tr: 'Transversal', trans: 'Transversal' };
+  const CRUCE = { Calle: 'Carrera', Diagonal: 'Carrera', Carrera: 'Calle', Transversal: 'Calle' };
+  function parseDir(d) {
+    const m = d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/(calle|clle|cll|cl|carrera|cra|crr|kra|kr|cr|diagonal|diag|dg|transversal|trans|tv|tr)\.?\s*(\d+\s*[a-z]?(?:\s*bis)?)\s*(?:#|no\.?|n°|nº|n)\s*(\d+\s*[a-z]?)\s*-\s*\d+/i);
+    if (!m) return null;
+    const t = TIPO[m[1].toLowerCase()], n = x => x.replace(/\s+/g, '').toUpperCase().replace('BIS', ' Bis');
+    return { a: `${t} ${n(m[2])}`, b: `${CRUCE[t]} ${n(m[3])}` };
+  }
+  const flat = g => g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+  const same = (x, y) => String(x || '').replace(/\s+/g, '').toLowerCase() === y.replace(/\s+/g, '').toLowerCase();
+  async function lineas(via, mun, dep) {
+    const j = await nomi('search', { q: [via, mun, dep, 'Colombia'].filter(Boolean).join(', '), limit: 40, polygon_geojson: 1, countrycodes: 'co,ec' }) || [];
+    return j.filter(x => same(x.name, via)).flatMap(x => flat(x.geojson));
+  }
+  function cruce(A, B) {
+    const k = 111320, cos = Math.cos((A[0]?.[0]?.[1] || 10) * Math.PI / 180), P = ([lng, lat]) => [lng * k * cos, lat * k];
+    const segPt = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy]; };
+    let best = { d: Infinity };
+    for (const la of A) for (const lb of B) for (let i = 1; i < la.length; i++) for (let j = 1; j < lb.length; j++) {
+      const a1 = P(la[i - 1]), a2 = P(la[i]), b1 = P(lb[j - 1]), b2 = P(lb[j]);
+      for (const [p, s1, s2] of [[a1, b1, b2], [a2, b1, b2], [b1, a1, a2], [b2, a1, a2]]) {
+        const q = segPt(p, s1, s2), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (d < best.d) best = { d, x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 };
+      }
+    }
+    return best.d < 250 ? { lat: +(best.y / k).toFixed(5), lng: +(best.x / k / cos).toFixed(5), aprox: false, como: 'cruce de vías' } : null;
+  }
+  async function libre(q) {
+    const j = await nomi('search', { q, limit: 1, countrycodes: 'co,ec' });
+    return j && j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5), aprox: ZONA.includes(j[0].addresstype) } : null;
+  }
+  async function ubicar(dir, mun, dep) {
+    const v = dir && parseDir(dir);
+    if (v) {
+      const A = await lineas(v.a, mun, dep), B = A.length ? await lineas(v.b, mun, dep) : [];
+      const c = A.length && B.length ? cruce(A, B) : null;
+      if (c) return c;
+    }
+    const p = dir ? await libre([dir, mun, dep, 'Colombia'].filter(Boolean).join(', ')) : null;
+    if (p && !(v && p.aprox)) return { ...p, como: p.aprox ? 'zona aproximada' : 'dirección' };
+    const m = await libre([mun, dep, 'Colombia'].filter(Boolean).join(', '));
+    return p ? { ...p, como: 'zona aproximada' } : m ? { ...m, aprox: true, como: 'centro del municipio' } : null;
+  }
+  async function inversa(lat, lng) {
+    const j = await nomi('reverse', { lat, lon: lng, zoom: 18, addressdetails: 1 });
+    const a = j?.address || {};
+    return {
+      dir: [a.road, a.house_number].filter(Boolean).join(' # ') || a.neighbourhood || a.suburb || '',
+      mun: a.city || a.town || a.village || a.municipality || a.county || '',
+      dep: (a.state || '').replace(/^Departamento (de |del )?/i, ''),
+    };
+  }
+
+  // ---------- Interfaz ----------
+  const st = document.createElement('style');
+  st.textContent = `
+  .addp{cursor:pointer;background:var(--g)!important;color:#fff!important;border-color:var(--g)!important;font-weight:600}
+  dialog.ap{border:1.5px solid var(--g);background:var(--panel);color:var(--ink);padding:0;width:min(760px,96vw);max-height:94vh;border-radius:6px}
+  dialog.ap::backdrop{background:rgba(0,0,0,.55)}
+  .ap form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:18px}
+  @media(max-width:700px){.ap form{grid-template-columns:minmax(0,1fr)}}
+  .ap h2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  .ap label{display:block;font-size:13px;color:var(--mute);margin-bottom:8px}
+  .ap input,.ap select{display:block;width:100%;margin-top:3px;font:inherit;font-size:15px;min-height:40px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
+  .ap .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ap label.ck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;margin-top:6px}.ap label.ck input{display:inline-block;flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}
+  #apMap{height:300px;border:1px solid var(--line);background:var(--sea)}
+  .ap .gps{width:100%;margin-top:8px}
+  .ap .est{font-size:13px;min-height:40px;margin:8px 0 0;color:var(--mute)}
+  .ap .est b{color:var(--gd)}
+  .ap .acts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .ap .acts .msg{flex:1;font-size:14px}
+  .ap .ok{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}
+  .ap .err{color:#c0392b}`;
+  document.head.appendChild(st);
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'ap';
+  dlg.innerHTML = `<form method="dialog" novalidate>
+   <h2>Agregar planta <button type="button" data-x aria-label="Cerrar">✕</button></h2>
+   <div>
+    <label>Nombre de la planta *<input name="planta" required autocomplete="off"></label>
+    <div class="row">
+     <label>Estado<select name="estado"><option>Activa</option><option>En ejecución</option></select></label>
+     <label>kWp *<input name="kwp" type="number" step="0.01" min="0" required inputmode="decimal"></label>
+    </div>
+    <label>Dirección *<input name="dir" placeholder="Ej: Calle 72 # 54-30" autocomplete="off"></label>
+    <div class="row">
+     <label>Municipio *<input name="mun" value="Barranquilla" autocomplete="off"></label>
+     <label>Departamento<input name="dep" value="Atlántico" list="apDeps" autocomplete="off"></label>
+    </div>
+    <div class="row">
+     <label>Batería kWh<input name="bat" type="number" step="0.1" min="0" value="0" inputmode="decimal"></label>
+     <label>En operación desde<input name="desde" type="date"></label>
+    </div>
+    <label class="ck"><input type="checkbox" name="om"> En O&amp;M (mantenimiento)</label>
+   </div>
+   <div>
+    <div id="apMap" aria-label="Ubicación de la planta"></div>
+    <button type="button" class="gps">📍 Usar mi ubicación (GPS)</button>
+    <p class="est" aria-live="polite">Escribe la dirección y el punto se ubica solo. También puedes tocar el mapa o arrastrar el punto.</p>
+   </div>
+   <div class="acts"><span class="msg" aria-live="polite"></span><button type="button" data-x>Cancelar</button><button type="submit" class="ok">Guardar planta</button></div>
+  </form><datalist id="apDeps">${DEPS.map(d => `<option value="${d}">`).join('')}</datalist>`;
+  document.body.appendChild(dlg);
+  const f = $('form', dlg), est = $('.est', dlg), msg = $('.msg', dlg);
+  dlg.querySelectorAll('[data-x]').forEach(b => b.onclick = () => dlg.close());
+
+  let mini, pin, pos = null; // pos = {lat,lng,aprox,como}
+  function marcar(p, centrar = true) {
+    pos = p;
+    if (!pin) { pin = L.marker([p.lat, p.lng], { draggable: true }).addTo(mini); pin.on('dragend', () => { const ll = pin.getLatLng(); marcar({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), aprox: false, como: 'punto ajustado a mano' }, false); }); }
+    else pin.setLatLng([p.lat, p.lng]);
+    if (centrar) mini.setView([p.lat, p.lng], p.aprox ? 14 : 17);
+    est.innerHTML = `<b>${p.aprox ? 'Ubicación aproximada' : 'Ubicada'}</b> (${esc(p.como)}): ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.aprox ? '. Arrastra el punto o toca el mapa para precisarla.' : ''}`;
+  }
+  function abrir() {
+    dlg.showModal();
+    if (!mini) {
+      mini = L.map('apMap', { zoomControl: true, attributionControl: false }).setView([10.99, -74.81], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mini);
+      mini.on('click', e => marcar({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), aprox: false, como: 'punto marcado en el mapa' }, false));
+    }
+    setTimeout(() => mini.invalidateSize(), 50);
+    f.planta.focus();
+  }
+
+  // Ubicar mientras se escribe la dirección
+  let t, seq = 0, porGps = false;
+  const auto = () => {
+    clearTimeout(t);
+    const dir = f.dir.value.trim(), mun = f.mun.value.trim();
+    if (!dir || !mun || porGps) return;
+    t = setTimeout(async () => {
+      const my = ++seq; est.textContent = 'Buscando la dirección…';
+      try { const p = await ubicar(dir, mun, f.dep.value.trim()); if (my !== seq) return; p ? marcar(p) : (est.textContent = 'No encontré esa dirección. Toca el mapa para marcar el punto.'); }
+      catch { if (my === seq) est.textContent = 'No pude buscar la dirección. Toca el mapa para marcar el punto.'; }
+    }, 900);
+  };
+  ['dir', 'mun', 'dep'].forEach(n => f[n].addEventListener('input', () => { porGps = false; auto(); }));
+
+  // GPS
+  $('.gps', dlg).onclick = () => {
+    if (!navigator.geolocation) { est.textContent = 'Este navegador no tiene GPS.'; return; }
+    est.textContent = 'Leyendo el GPS…';
+    navigator.geolocation.getCurrentPosition(async g => {
+      const lat = +g.coords.latitude.toFixed(6), lng = +g.coords.longitude.toFixed(6);
+      porGps = true; seq++;
+      marcar({ lat, lng, aprox: g.coords.accuracy > 150, como: `GPS, precisión ±${Math.round(g.coords.accuracy)} m` });
+      try { const a = await inversa(lat, lng); if (!f.dir.value.trim() && a.dir) f.dir.value = a.dir; if (a.mun) f.mun.value = a.mun; if (a.dep) f.dep.value = a.dep; } catch {}
+    }, e => { est.textContent = e.code === 1 ? 'No diste permiso al GPS. Actívalo en el navegador o escribe la dirección.' : 'No pude leer el GPS. Escribe la dirección o toca el mapa.'; },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
+
+  // ---------- Microsoft / SharePoint ----------
+  let pca;
+  async function token() {
+    if (!pca) {
+      pca = new msal.PublicClientApplication({ auth: { clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/' + CFG.tenant, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: 'localStorage' } });
+      await pca.initialize();
+    }
+    const acc = pca.getAllAccounts()[0];
+    if (acc) { try { return (await pca.acquireTokenSilent({ scopes: CFG.scopes, account: acc })).accessToken; } catch {} }
+    return (await pca.acquireTokenPopup({ scopes: CFG.scopes, prompt: acc ? undefined : 'select_account' })).accessToken;
+  }
+  async function guardar(fields) {
+    const tk = await token(), H = { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' };
+    const g = async (u, o = {}) => { const r = await fetch('https://graph.microsoft.com/v1.0' + u, { ...o, headers: H }); if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200)); return r.json(); };
+    const site = await g(`/sites/${CFG.site}?$select=id`);
+    const lists = await g(`/sites/${site.id}/lists?$select=id,displayName&$top=200`);
+    const list = lists.value.find(l => l.displayName === CFG.list);
+    return g(`/sites/${site.id}/lists/${list.id}/items`, { method: 'POST', body: JSON.stringify({ fields }) });
+  }
+
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = n => f[n].value.trim(), num = n => Number(String(f[n].value).replace(',', '.')) || 0;
+    if (!v('planta') || !f.kwp.value || !v('mun') || (!v('dir') && !porGps)) { msg.innerHTML = '<span class="err">Faltan el nombre, los kWp, la dirección o el municipio.</span>'; return; }
+    if (!pos) { msg.innerHTML = '<span class="err">Todavía no hay ubicación: espera a que se ubique, usa el GPS o toca el mapa.</span>'; return; }
+    const btn = $('.ok', dlg); btn.disabled = true; msg.textContent = 'Guardando… (si te lo pide, inicia sesión con tu cuenta de Salva)';
+    const dir = v('dir'), mun = v('mun'), dep = v('dep');
+    try {
+      await guardar({
+        Title: v('planta'), Estado: f.estado.value, kWp: num('kwp'), BateriakWh: num('bat'), Direccion: dir, Municipio: mun, Departamento: dep,
+        EnOyM: f.om.checked, Latitud: pos.lat, Longitud: pos.lng, Aproximada: !!pos.aprox, OperacionDesde: f.desde.value || '',
+        DireccionUbicada: [dir, mun, dep].filter(Boolean).join(', '),
+      });
+      // Se muestra ya en este navegador; para todos aparece con la próxima sincronización
+      const nueva = { planta: v('planta'), estado: f.estado.value, kwp: num('kwp'), bateria_kwh: num('bat'), direccion: dir, municipio: mun, departamento: dep, om: f.om.checked, lat: pos.lat, lng: pos.lng, aproximada: !!pos.aprox, operacion_desde: f.desde.value || '', monitoreo: '', pendiente: Date.now() };
+      try { const k = 'plantas-nuevas', a = JSON.parse(localStorage.getItem(k) || '[]'); a.push(nueva); localStorage.setItem(k, JSON.stringify(a)); } catch {}
+      msg.textContent = 'Guardada. Ya está en la lista; todos la verán en el mapa en unos minutos.';
+      setTimeout(() => location.reload(), 1200);
+    } catch (err) {
+      btn.disabled = false;
+      msg.innerHTML = `<span class="err">No se pudo guardar: ${esc(/user_cancelled|popup/i.test(err.message || err.errorCode || '') ? 'se cerró el inicio de sesión.' : (err.message || err))}</span>`;
+    }
+  });
+
+  document.addEventListener('click', e => { if (e.target.closest('.addp')) { e.preventDefault(); abrir(); } });
+})();
