@@ -34,6 +34,7 @@ header img{height:52px;width:auto}
 .kpis div:first-child b{color:#fff}
 .kpis span{font-size:14px;color:var(--mute)}
 .kpis div:first-child span{color:#e2f0e9}
+.kpis small{display:block;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.35);font-size:14px;font-weight:600;color:#fff}
 @media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header>
@@ -118,7 +119,7 @@ const ekw=exe.reduce((a,p)=>a+p.kw,0)+NOLOC_KW;
 const bat=pl.filter(p=>p.s===1&&p.bat>0),bkwh=bat.reduce((a,p)=>a+p.bat,0);
 document.getElementById('kpis').innerHTML=[
  [act.length+exe.length+NOLOC,'proyectos en total'],[act.length,'plantas activas'],[exe.length+NOLOC,'en ejecución'],[fmt(Math.round(kw+ekw))+' kWp','potencia total'],[fmt(Math.round(kw))+' kWp','potencia instalada activa'],[fmt(Math.round(ekw))+' kWp','potencia en ejecución'],[bat.length,'plantas con almacenamiento'],[fmt(bkwh)+' kWh','almacenamiento instalado']
-].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+].map(([b,s],i)=>`<div><b>${esc(b)}</b><span>${esc(s)}</span>${i===0?`<small>${esc(act.length)} plantas activas y ${esc(exe.length+NOLOC)} en ejecución</small>`:''}</div>`).join('');
 
 const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85],[16,-64]]});
 const landStyle=()=>({color:css('--dep'),weight:1,fillColor:css('--land'),fillOpacity:1});
@@ -173,5 +174,3 @@ addEventListener('claude:export',e=>e.detail.setRows('#list',pl.map(p=>({Planta:
 </script>
 </body>
 </html>
-
-successfully downloaded text file (SHA: 8529446812acbd6708befe8d55b07e03347600ce)
