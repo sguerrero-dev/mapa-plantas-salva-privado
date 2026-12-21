@@ -198,6 +198,6 @@ const conNuevas=d=>{try{const k='plantas-nuevas',n=JSON.parse(localStorage.getIt
 getJ('https://raw.githubusercontent.com/sguerrero-dev/mapa-plantas-salva-privado/main/plantas.json').catch(()=>getJ('plantas.json')).then(conNuevas).then(d=>{const P=toP(d);if(!P.length)throw 0;start(P,d.actualizado)}).catch(()=>start(P0));
 </script>
 <script src="vendor/msal-browser.min.js"></script>
-<script src="agregar.js"></script>
+<script src="agregar.js?v=4"></script>
 </body>
 </html>
