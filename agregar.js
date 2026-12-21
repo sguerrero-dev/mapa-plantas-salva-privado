@@ -215,12 +215,18 @@
   let pca;
   async function token() {
     if (!pca) {
-      pca = new msal.PublicClientApplication({ auth: { clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/' + CFG.tenant, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: 'localStorage' } });
+      pca = new msal.PublicClientApplication({ auth: { clientId: CFG.clientId, authority: 'https://login.microsoftonline.com/' + CFG.tenant, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: 'localStorage' }, system: { iframeHashTimeout: 8000 } });
       await pca.initialize();
     }
     const acc = pca.getAllAccounts()[0];
+    // 1) Sesión ya guardada en este navegador
     if (acc) { try { return (await pca.acquireTokenSilent({ scopes: CFG.scopes, account: acc })).accessToken; } catch {} }
-    return (await pca.acquireTokenPopup({ scopes: CFG.scopes, prompt: acc ? undefined : 'select_account' })).accessToken;
+    // 2) Sesión de Microsoft 365 ya abierta en el navegador: entra sin preguntar
+    try { return (await pca.ssoSilent({ scopes: CFG.scopes, loginHint: localStorage.getItem('mapa-usuario') || undefined })).accessToken; } catch {}
+    // 3) Solo si no hay ninguna: ventana de inicio de sesión (una sola vez por navegador)
+    const r = await pca.acquireTokenPopup({ scopes: CFG.scopes, prompt: 'select_account' });
+    try { localStorage.setItem('mapa-usuario', r.account.username); } catch {}
+    return r.accessToken;
   }
   async function lista() {
     const tk = await token(), H = { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' };
