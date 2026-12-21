@@ -56,6 +56,9 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .tg{position:relative;user-select:none}.tg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.tg:has(input:checked){background:var(--gl);border-color:var(--g);font-weight:600}.tg:has(input:not(:checked)){opacity:.55}.tg:has(input:not(:checked)) .dot{background:transparent!important;box-shadow:inset 0 0 0 2px var(--mute)}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
 .sp{flex:1}
+.sel select{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;cursor:pointer;max-width:230px}
+.sel select:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #map{height:min(74vh,680px);min-height:440px;background:var(--sea)}
 .leaflet-container{background:var(--sea);font:inherit}
 .leaflet-popup-content{font:14px/1.45 Poppins,sans-serif;margin:12px 14px}
@@ -89,9 +92,10 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
  <div class="mapbox">
   <div class="bar">
    <button id="vBq" aria-pressed="false">Barranquilla</button>
-   <button id="vCar" aria-pressed="true">Región Caribe</button>
-   <button id="vCol" aria-pressed="false">Colombia</button>
-   <button id="vEc" aria-pressed="false">Ecuador</button>
+   <button id="vSm" aria-pressed="false">Santa Marta</button>
+   <button id="vCt" aria-pressed="false">Cartagena</button>
+   <label class="sel"><span class="vh">País</span><select id="sPa"><option value="car">Región Caribe</option><option value="col">Colombia</option><option value="ec">Ecuador</option></select></label>
+   <label class="sel"><span class="vh">Departamento</span><select id="sDe"><option value="">Todos los departamentos</option></select></label>
    <span class="sp"></span>
    <label class="tg"><input type="checkbox" id="fA" checked><span class="dot" style="background:#166749"></span> Activas</label>
    <label class="tg"><input type="checkbox" id="fE" checked><span class="dot" style="background:#f2a900"></span> En ejecución</label>
@@ -158,7 +162,8 @@ const pts=L.layerGroup().addTo(map);
 const mk={};
 const omOnly=document.getElementById('omOnly');
 const fA=document.getElementById('fA'),fE=document.getElementById('fE'),q=document.getElementById('q');
-const vis=p=>(p.s===1?fA.checked:fE.checked);
+const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
+const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^bogota.*$/,'bogota').trim();
 function draw(){
  pts.clearLayers();
  for(const p of pl){
@@ -179,13 +184,29 @@ function list(){
  document.getElementById('lt').textContent=`Plantas (${rows.length})`;
  document.getElementById('list').innerHTML=rows.map(p=>`<button data-i="${p.i}"${pick&&p.s!==1?' class="off" aria-disabled="true"':''}${pick&&p.s===1?` role="checkbox" aria-checked="${isOm(p)}"`:''}>${pick?`<span class="ck${isOm(p)?' on':''}">${isOm(p)?'✓':''}</span>`:''}<span class="dot" style="background:${COL[p.s]}"></span><span>${esc(p.n)}${isOm(p)?'<span class="omt">O&amp;M</span>':''}</span><small>${esc(p.town)} · ${p.s===1?'activa':'en ejecución'}${p.bat?' · batería '+fmt(p.bat)+' kWh':''}</small><strong>${p.kw?fmt(p.kw)+' kWp':''}</strong></button>`).join('')||'<p style="padding:16px;color:var(--mute)">Sin resultados.</p>';
 }
-const vB=document.getElementById('vBq'),vK=document.getElementById('vCar'),vC=document.getElementById('vCol'),vE=document.getElementById('vEc');
-const B={bq:[[10.89,-74.94],[11.06,-74.73]],car:L.latLngBounds(pl.map(p=>[p.lat,p.lng])).pad(.08),col:[[-4.3,-79.2],[12.6,-66.8]],ec:[[-5.1,-81.2],[1.6,-75.1]]};
-function view(w){[[vB,'bq'],[vK,'car'],[vC,'col'],[vE,'ec']].forEach(([b,k])=>b.setAttribute('aria-pressed',k===w));map.fitBounds(B[w])}
-vB.addEventListener('click',()=>view('bq'));vK.addEventListener('click',()=>view('car'));vC.addEventListener('click',()=>view('col'));vE.addEventListener('click',()=>view('ec'));
+const vB=document.getElementById('vBq');
+const vS=document.getElementById('vSm'),vT=document.getElementById('vCt'),sPa=document.getElementById('sPa'),sDe=document.getElementById('sDe');
+const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^bogota.*$/,'bogota').trim();
+const B={bq:[[10.89,-74.94],[11.06,-74.73]],sm:[[11.15,-74.26],[11.30,-74.09]],ct:[[10.32,-75.59],[10.50,-75.45]],car:L.latLngBounds(pl.map(p=>[p.lat,p.lng])).pad(.08),col:[[-4.3,-79.2],[12.6,-66.8]],ec:[[-5.1,-81.2],[1.6,-75.1]]};
+const capa={col:geo,car:geo,ec:ecL};
+let selDep='';
+const hl=L.geoJSON(null,{style:()=>({color:'#f2a900',weight:3,fill:false})}).addTo(map);
+function llenar(){const pa=sPa.value,fc=pa==='ec'?EC:CO;const ns=[...new Set(fc.features.map(f=>f.properties.n).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+ const cnt=n=>pl.filter(p=>nrm(p.dep)===nrm(n)).length;
+ sDe.innerHTML='<option value="">Todos los departamentos</option>'+ns.map(n=>{const c=cnt(n);return `<option value="${esc(n)}">${esc(n)}${c?' ('+c+')':''}</option>`}).join('')}
+function view(w){[[vB,'bq'],[vS,'sm'],[vT,'ct']].forEach(([b,k])=>b.setAttribute('aria-pressed',k===w));if(['car','col','ec'].includes(w)){sPa.value=w}map.fitBounds(B[w])}
+function depto(n){selDep=n;window.__selDep=n;hl.clearLayers();[vB,vS,vT].forEach(b=>b.setAttribute('aria-pressed',false));
+ if(!n){draw();map.fitBounds(B[sPa.value]);return}
+ const fc=sPa.value==='ec'?EC:CO,f=fc.features.filter(x=>x.properties.n===n);hl.addData({type:'FeatureCollection',features:f});draw();map.fitBounds(hl.getBounds().pad(.05))}
+vB.addEventListener('click',()=>{sDe.value='';selDep='';window.__selDep='';hl.clearLayers();draw();view('bq')});
+vS.addEventListener('click',()=>{sDe.value='';selDep='';window.__selDep='';hl.clearLayers();draw();view('sm')});
+vT.addEventListener('click',()=>{sDe.value='';selDep='';window.__selDep='';hl.clearLayers();draw();view('ct')});
+sPa.addEventListener('change',()=>{llenar();selDep='';window.__selDep='';hl.clearLayers();draw();view(sPa.value)});
+sDe.addEventListener('change',()=>depto(sDe.value));
+llenar();
 fA.addEventListener('change',draw);
 omOnly.addEventListener('click',()=>{omOnly.setAttribute('aria-pressed',omOnly.getAttribute('aria-pressed')!=='true');draw()});fE.addEventListener('change',draw);q.addEventListener('input',list);
-document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=mk[b.dataset.i];[vB,vK,vC,vE].forEach(x=>x.setAttribute('aria-pressed',false));map.setView(m.getLatLng(),14);m.openPopup()});
+document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=mk[b.dataset.i];[vB,vS,vT].forEach(x=>x.setAttribute('aria-pressed',false));map.setView(m.getLatLng(),14);m.openPopup()});
 const far=()=>document.getElementById('map').classList.toggle('far',map.getZoom()<9);
 map.on('zoomend',far);
 draw();view('car');far();
