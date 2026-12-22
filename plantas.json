@@ -485,7 +485,7 @@
   {
    "id": 31,
    "planta": "Juan Pablo Deik",
-   "estado": "Activa",
+   "estado": "En ejecución",
    "kwp": 8,
    "bateria_kwh": 0,
    "direccion": "",
@@ -495,7 +495,7 @@
    "lat": 11.004694,
    "lng": -74.813896,
    "aproximada": false,
-   "operacion_desde": "2026-10-20",
+   "operacion_desde": "",
    "monitoreo": "Growatt 1"
   },
   {
