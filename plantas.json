@@ -287,7 +287,7 @@
    "lat": 10.96,
    "lng": -74.79,
    "aproximada": false,
-   "operacion_desde": "",
+   "operacion_desde": "2026-03-31",
    "monitoreo": "SEMS+ (GoodWe)"
   },
   {
@@ -319,7 +319,7 @@
    "lat": 11.00961,
    "lng": -74.81435,
    "aproximada": false,
-   "operacion_desde": "",
+   "operacion_desde": "2026-01-15",
    "monitoreo": "SEMS+ (GoodWe)"
   },
   {
