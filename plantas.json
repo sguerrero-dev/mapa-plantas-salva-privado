@@ -613,7 +613,7 @@
   {
    "id": 39,
    "planta": "Juan Pablo Deik (Sabanilla)",
-   "estado": "En ejecución",
+   "estado": "Activa",
    "kwp": 7.3,
    "bateria_kwh": 5,
    "direccion": "Sabanilla",
@@ -623,7 +623,7 @@
    "lat": 11.0418,
    "lng": -74.91625,
    "aproximada": false,
-   "operacion_desde": "",
+   "operacion_desde": "2026-06-30",
    "monitoreo": "Proyecto en ejecución"
   },
   {
