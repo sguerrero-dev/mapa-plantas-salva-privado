@@ -213,7 +213,7 @@ vCo.textContent=`Colombia (${pl.length-nEc})`;vEq.textContent=`Ecuador (${nEc})`
 for(const o of sCar.options)o.textContent+=` (${pl.filter(enCiudad[o.value]).length})`;
 function llenar(){const fc=pais==='ec'?EC:CO;const ns=[...new Set(fc.features.map(f=>f.properties.n).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  const cnt=n=>pl.filter(p=>nrm(p.dep)===nrm(n)&&enEc(p)===(pais==='ec')).length;
- sDe.innerHTML=`<option value="">${pais==='ec'?'Provincias':'Departamentos'} (${pais==='ec'?nEc:pl.length-nEc})</option>`+ns.map(n=>{const c=cnt(n);return `<option value="${esc(n)}">${esc(n)}${c?' ('+c+')':''}</option>`}).join('')}
+ sDe.innerHTML=`<option value="">${pais==='ec'?'Provincias':'Departamentos'}</option>`+ns.map(n=>{const c=cnt(n);return `<option value="${esc(n)}">${esc(n)}${c?' ('+c+')':''}</option>`}).join('')}
 function limpiar(){selDep='';window.__selDep='';sDe.value='';hl.clearLayers();draw()}
 function marcar(w){vCo.setAttribute('aria-pressed',w==='col');vEq.setAttribute('aria-pressed',w==='ec');sCar.classList.toggle('on',['car','bq','sm','ct'].includes(w));if(!['car','bq','sm','ct'].includes(w))sCar.value='car'}
 function view(w){marcar(w);map.fitBounds(B[w])}
