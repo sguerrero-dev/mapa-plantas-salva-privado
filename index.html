@@ -173,7 +173,7 @@ const omOnly=document.getElementById('omOnly');
 const fA=document.getElementById('fA'),fE=document.getElementById('fE'),q=document.getElementById('q');
 const batB=()=>document.getElementById('batOnly').getAttribute('aria-pressed')==='true';
 const omB=()=>document.getElementById('omOnly').getAttribute('aria-pressed')==='true';
-const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!batB()||p.bat>0)&&(!omB()||isOm(p))&&(!window.__selDep||nrm2(p.dep)===nrm2(window.__selDep));
+const vis=p=>(p.s===1?fA.checked:fE.checked)&&(!batB()||p.bat>0)&&(!omB()||isOm(p))&&(!window.__selDep||(nrm2(p.dep)===nrm2(window.__selDep)&&enEc(p)===(pais==='ec')));
 const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^bogota.*$/,'bogota').trim();
 function draw(){
  pts.clearLayers();
@@ -203,9 +203,17 @@ const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLow
 const B={bq:[[10.89,-74.94],[11.06,-74.73]],sm:[[11.15,-74.26],[11.30,-74.09]],ct:[[10.32,-75.59],[10.50,-75.45]],car:L.latLngBounds(pl.map(p=>[p.lat,p.lng])).pad(.08),col:[[-4.3,-79.2],[12.6,-66.8]],ec:[[-5.1,-81.2],[1.6,-75.1]]};
 let pais='col',selDep='';
 const hl=L.geoJSON(null,{style:()=>({color:'#f2a900',weight:3,fill:false})}).addTo(map);
+// cuántas plantas hay (activas y en ejecución) en cada país, departamento y ciudad
+const provEc=new Set(EC.features.map(f=>nrm(f.properties.n)));
+const enEc=p=>p.lat<1.6&&provEc.has(nrm(p.dep)); // Bolívar existe en los dos países: se mira también la latitud
+const caribe=new Set(['atlantico','bolivar','magdalena','cesar','la guajira','cordoba','sucre','san andres y providencia','san andres']);
+const enCiudad={car:p=>!enEc(p)&&caribe.has(nrm(p.dep)),bq:p=>/barranquilla/.test(nrm(p.town)),sm:p=>/santa marta/.test(nrm(p.town)),ct:p=>/cartagena|\bbaru\b/.test(nrm(p.town))};
+const nEc=pl.filter(enEc).length;
+vCo.textContent=`Colombia (${pl.length-nEc})`;vEq.textContent=`Ecuador (${nEc})`;
+for(const o of sCar.options)o.textContent+=` (${pl.filter(enCiudad[o.value]).length})`;
 function llenar(){const fc=pais==='ec'?EC:CO;const ns=[...new Set(fc.features.map(f=>f.properties.n).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
- const cnt=n=>pl.filter(p=>nrm(p.dep)===nrm(n)).length;
- sDe.innerHTML=`<option value="">${pais==='ec'?'Todas las provincias':'Todos los departamentos'}</option>`+ns.map(n=>{const c=cnt(n);return `<option value="${esc(n)}">${esc(n)}${c?' ('+c+')':''}</option>`}).join('')}
+ const cnt=n=>pl.filter(p=>nrm(p.dep)===nrm(n)&&enEc(p)===(pais==='ec')).length;
+ sDe.innerHTML=`<option value="">${pais==='ec'?'Provincias':'Departamentos'} (${pais==='ec'?nEc:pl.length-nEc})</option>`+ns.map(n=>{const c=cnt(n);return `<option value="${esc(n)}">${esc(n)}${c?' ('+c+')':''}</option>`}).join('')}
 function limpiar(){selDep='';window.__selDep='';sDe.value='';hl.clearLayers();draw()}
 function marcar(w){vCo.setAttribute('aria-pressed',w==='col');vEq.setAttribute('aria-pressed',w==='ec');sCar.classList.toggle('on',['car','bq','sm','ct'].includes(w));if(!['car','bq','sm','ct'].includes(w))sCar.value='car'}
 function view(w){marcar(w);map.fitBounds(B[w])}
