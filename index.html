@@ -73,7 +73,13 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
 .nm{background:var(--panel);border:1px solid var(--line);box-shadow:none;color:var(--gd);font-weight:500;font-size:11.5px;padding:0 5px;border-radius:3px;white-space:nowrap}
 .far .nm{display:none}
 .side{border:1.5px solid var(--g);display:flex;flex-direction:column;background:var(--panel);max-height:calc(min(74vh,680px) + 68px)}
-.side h2{padding:14px 16px 8px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px 4px}.sh a{color:var(--g);font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center;text-underline-offset:3px}.sh a:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+:root{--act:light-dark(#166749,#3fae82)}
+#est{width:min(1000px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border:1.5px solid var(--g);border-radius:6px;padding:16px 20px;background:var(--panel);color:var(--ink);overflow:auto}#est::backdrop{background:#000a}
+.esh{display:flex;justify-content:space-between;align-items:center;gap:12px}.esh h2{font-size:22px}#est .kpis{margin:12px 0}#est .kpis b{font-size:26px}
+.esb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}.lg{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.lg i{width:12px;height:12px;border-radius:2px}
+.est{overflow-x:auto}.est table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}.est th,.est td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.est thead th{color:var(--mute);font-weight:500;font-size:13px}.est th:first-child,.est td:nth-child(2),.est th:nth-child(2){text-align:left}.est tbody th{font-weight:600}.est tbody th button{border:0;background:none;padding:0;min-height:32px;font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.est tfoot th,.est tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--g);color:var(--gd)}.brs{display:flex;align-items:center;gap:2px;width:210px}.brs i{height:14px;min-width:3px}.brs i:last-of-type{border-radius:0 4px 4px 0}.brs b{margin-left:6px;font-weight:600}
 #q{font:inherit;font-size:16px;margin:0 16px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);min-height:44px}
 .list{overflow:auto;flex:1;border-top:1px solid var(--line)}
 .list button{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 16px;min-height:52px}
@@ -110,12 +116,19 @@ button:focus-visible,.tg:focus-within,input:focus-visible{outline:2px solid var(
   <div id="map"></div>
  </div>
  <div class="side">
-  <h2 id="lt">Plantas</h2>
+  <div class="sh"><h2 id="lt">Plantas</h2><a href="#estadistica" id="aEst">Estadística</a></div>
   <div class="omb"><button id="omOnly" aria-pressed="false">🔧 O&amp;M</button><button id="batOnly" aria-pressed="false">🔋 Baterías</button><button type="button" class="addp">+ Agregar planta</button></div>
   <input id="q" type="search" placeholder="Buscar planta o municipio" aria-label="Buscar planta o municipio">
   <div class="list" id="list"></div>
  </div>
 </div>
+<dialog id="est" aria-labelledby="estT">
+ <div class="esh"><h2 id="estT">Estadística de proyectos</h2><button type="button" id="estX" aria-label="Cerrar">✕</button></div>
+ <div class="kpis" id="estK"></div>
+ <div class="esb"><button type="button" data-por="dep" aria-pressed="true">Por departamento</button><button type="button" data-por="town" aria-pressed="false">Por ciudad</button><span class="sp"></span><span class="lg"><i style="background:var(--act)"></i>Activas</span><span class="lg"><i style="background:var(--y)"></i>En ejecución</span></div>
+ <div class="est" id="estC"></div>
+ <p class="note">Las baterías y el O&amp;M cuentan solo plantas activas. Toca un departamento para verlo en el mapa.</p>
+</dialog>
 <p class="note">El tamaño de cada punto es proporcional a los kWp instalados (las plantas muy grandes se muestran con un tamaño máximo). La ubicación de Hugo Jiménez (Villas de la Castellana) es aproximada. Las coordenadas de algunas plantas de SEMS+ son aproximadas (±1 km); si dos plantas comparten punto se separan ligeramente.</p>
 </div>
 
@@ -152,6 +165,27 @@ document.getElementById('kpis').innerHTML=[
 ].map(([b,s,x],i)=>{if(i===0)x=`${act.length} plantas activas / ${exe.length+NOLOC} en ejecución`;return `<div><b>${esc(b)}</b><span>${esc(s)}</span>${x?`<small>${esc(x)}</small>`:''}</div>`}).join('');
 }
 kpis();
+// ---------- Estadística ----------
+const est=document.getElementById('est');let estPor='dep';
+function estad(){
+ const r1=x=>fmt(Math.round(x*10)/10),suma=a=>{const A=a.filter(p=>p.s===1),X=a.filter(p=>p.s===3),B=A.filter(p=>p.bat>0),O=a.filter(isOm),k=(z,f)=>z.reduce((t,p)=>t+(p[f]||0),0);return{n:a.length,a:A.length,e:X.length,ka:k(A,'kw'),ke:k(X,'kw'),b:B.length,bk:k(B,'bat'),o:O.length}};
+ const G=new Map();for(const p of pl){const ec=enEc(p),n=(estPor==='dep'?p.dep:p.town)||'Sin dato',c=ec+'|'+nrm2(n);if(!G.has(c))G.set(c,{n,ec,dep:p.dep,l:[]});G.get(c).l.push(p)}
+ const F=[...G.values()].map(({n:nom,...g})=>({...g,nom,...suma(g.l)})).sort((a,b)=>b.n-a.n||a.nom.localeCompare(b.nom,'es')),T=suma(pl),mx=Math.max(...F.map(f=>f.n),1);
+ const nd=new Set(pl.map(p=>enEc(p)+'|'+nrm2(p.dep))).size,nm=new Set(pl.map(p=>nrm2(p.town))).size;
+ document.getElementById('estK').innerHTML=[[nd,nd===1?'departamento con proyectos':'departamentos con proyectos',nm+' ciudades y zonas'],[T.n,'proyectos en total',`${T.a} activas / ${T.e} en ejecución`],[fmt(Math.round(T.ka+T.ke))+' kWp','potencia total',`${fmt(Math.round(T.ka))} instalados / ${fmt(Math.round(T.ke))} en ejecución`],[T.b,'plantas con baterías',r1(T.bk)+' kWh de almacenamiento']].map(([b,t,x])=>`<div><b>${b}</b><span>${t}</span><small>${x}</small></div>`).join('');
+ const cel=f=>`<td>${f.a}</td><td>${f.e}</td><td>${r1(f.ka+f.ke)}</td><td>${f.b||'–'}</td><td>${f.bk?r1(f.bk):'–'}</td><td>${f.o||'–'}</td>`;
+ document.getElementById('estC').innerHTML=`<table><thead><tr><th scope="col">${estPor==='dep'?'Departamento':'Ciudad o zona'}</th><th scope="col">Proyectos</th><th scope="col">Activas</th><th scope="col">En ejecución</th><th scope="col">kWp</th><th scope="col">Con baterías</th><th scope="col">kWh baterías</th><th scope="col">O&amp;M</th></tr></thead><tbody>${F.map(f=>{const nom=f.nom,w=x=>(x/mx*160).toFixed(1);return `<tr><th scope="row">${estPor==='dep'?`<button type="button" data-ver="${esc(nom)}" data-ec="${f.ec?1:''}">${esc(nom)}</button>`:esc(nom)}${f.ec?' (Ecuador)':''}</th><td><div class="brs" title="${f.a} activas, ${f.e} en ejecución">${f.a?`<i style="width:${w(f.a)}px;background:var(--act)"></i>`:''}${f.e?`<i style="width:${w(f.e)}px;background:var(--y)"></i>`:''}<b>${f.n}</b></div></td>${cel(f)}</tr>`}).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td>${T.n}</td>${cel(T)}</tr></tfoot></table>`;
+}
+const abrirEst=()=>{if(location.hash==='#estadistica'){if(!est.open){estad();est.showModal()}}else if(est.open)est.close()};
+est.addEventListener('close',()=>{if(location.hash==='#estadistica')history.replaceState(null,'',location.pathname+location.search)});
+addEventListener('hashchange',abrirEst);
+document.getElementById('estX').addEventListener('click',()=>est.close());
+est.addEventListener('click',e=>{
+ if(e.target===est)return est.close();
+ const t=e.target.closest('[data-por]'),v=e.target.closest('[data-ver]');
+ if(t){estPor=t.dataset.por;est.querySelectorAll('[data-por]').forEach(b=>b.setAttribute('aria-pressed',b===t));estad()}
+ if(v){est.close();const ec=!!v.dataset.ec;pais=ec?'ec':'col';llenar();marcar(ec?'ec':'col');const o=[...sDe.options].find(o=>nrm(o.value)===nrm(v.dataset.ver));if(o){sDe.value=o.value;depto(o.value)}}
+});
 
 const map=L.map('map',{zoomSnap:.25,attributionControl:false,maxBounds:[[-6,-85],[16,-64]]});
 const landStyle=()=>({color:css('--dep'),weight:1,fillColor:css('--land'),fillOpacity:1});
@@ -231,7 +265,7 @@ omOnly.addEventListener('click',()=>{omOnly.setAttribute('aria-pressed',omOnly.g
 document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=mk[b.dataset.i];map.setView(m.getLatLng(),14);m.openPopup()});
 const far=()=>document.getElementById('map').classList.toggle('far',map.getZoom()<9);
 map.on('zoomend',far);
-draw();view('car');far();
+draw();view('car');far();abrirEst();
 const re=()=>{land.setStyle(landStyle);geo.setStyle(depStyle);ecL.setStyle(depStyle)};
 new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);
